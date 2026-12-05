@@ -48,7 +48,7 @@ const features = [
   {
     icon: "lucide:container",
     title: "Container management",
-    desc: "Docker and Proxmox LXC. Browse containers, open terminals, manage resources — without leaving Voltius.",
+    desc: "Docker, Podman, Kubernetes and Proxmox LXC. Browse containers and pods, follow logs, open terminals — without leaving Voltius.",
   },
   {
     icon: "lucide:scroll-text",
