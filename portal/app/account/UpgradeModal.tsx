@@ -25,6 +25,8 @@ interface Props {
 
 const PLAN_NAMES: Record<UpgradePlan, string> = { teams: "Teams", business: "Business" };
 const GENERIC_ERROR = "Upgrade failed. Try again or contact us.";
+const UNCONFIRMED_ERROR = "We couldn't confirm your upgrade. You may already have been charged — refresh before trying again.";
+const MAX_SEATS = 1000;
 const CARD_BRANDS: Record<string, string> = {
   visa: "Visa",
   mastercard: "Mastercard",
@@ -48,7 +50,7 @@ interface ErrorView {
 function formatMoney(minor: number, currency: string): string {
   const format = new Intl.NumberFormat(undefined, { style: "currency", currency: currency.toUpperCase() });
   const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(minor / 10 ** digits);
+  return format.format(minor / 10 ** digits).replace("-", "−");
 }
 
 function formatDate(seconds: number): string {
@@ -86,15 +88,21 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
   const [card, setCard] = useState<UpgradePreview["card"]>(null);
+  const [priceChanged, setPriceChanged] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const latest = useRef(0);
+  const inFlight = useRef(false);
   const planName = PLAN_NAMES[plan];
 
   const raiseFloor = useCallback((err: unknown) => {
     const used = err instanceof ApiError && err.code === "SEATS_BELOW_MEMBERS" ? err.body?.used : null;
-    if (typeof used === "number") setFloor((f) => Math.max(f, used));
+    if (typeof used !== "number") return;
+    const atLeast = Math.min(used, MAX_SEATS);
+    setFloor((f) => Math.max(f, atLeast));
+    setSeats((s) => Math.max(s, atLeast));
   }, []);
 
-  const runPreview = useCallback(async (n: number) => {
+  const runPreview = useCallback(async (n: number, opts: { keepError?: boolean; compareTo?: number } = {}) => {
     const id = ++latest.current;
     setPreviewing(true);
     try {
@@ -102,7 +110,8 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
       if (id !== latest.current) return;
       setShown({ seats: n, preview });
       setCard(preview.card);
-      setError(null);
+      if (!opts.keepError) setError(null);
+      if (opts.compareTo !== undefined && preview.amount_due !== opts.compareTo) setPriceChanged(true);
     } catch (err) {
       if (id !== latest.current) return;
       setShown(null);
@@ -127,17 +136,20 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
   }, [applying, onClose]);
 
   function changeSeats(n: number) {
-    if (n < floor || n === seats) return;
+    if (unconfirmed || n < floor || n > MAX_SEATS || n === seats) return;
     latest.current++;
     setPreviewing(true);
+    setPriceChanged(false);
     setSeats(n);
   }
 
   async function confirm() {
-    if (!shown || previewing || applying || shown.seats !== seats) return;
+    if (inFlight.current || unconfirmed || !shown || previewing || applying || shown.seats !== seats) return;
+    inFlight.current = true;
     const { seats: paidSeats, preview } = shown;
     setApplying(true);
     setError(null);
+    setPriceChanged(false);
     try {
       onUpgraded(await applyUpgrade(plan, paidSeats, preview.proration_date, token));
     } catch (err) {
@@ -147,20 +159,33 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
         window.location.href = invoiceUrl;
         return;
       }
+      inFlight.current = false;
       setApplying(false);
-      if (code === "PREVIEW_EXPIRED") {
-        void runPreview(paidSeats);
+      setShown(null);
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        latest.current++;
+        setPreviewing(false);
+        setUnconfirmed(true);
+        setError({ text: UNCONFIRMED_ERROR });
         return;
       }
+      if (code === "PREVIEW_EXPIRED") {
+        void runPreview(paidSeats, { compareTo: preview.amount_due });
+        return;
+      }
+      const used = err.body?.used;
       raiseFloor(err);
       setError(errorView(err));
+      if (!(code === "SEATS_BELOW_MEMBERS" && typeof used === "number" && used > paidSeats)) {
+        void runPreview(paidSeats, { keepError: true });
+      }
     }
   }
 
   const preview = shown?.preview ?? null;
   const money = (minor: number) => formatMoney(minor, preview?.currency ?? "usd");
   const adjustment = preview ? preview.amount_due - preview.subtotal - preview.tax : 0;
-  const canConfirm = !!shown && !previewing && !applying && shown.seats === seats;
+  const canConfirm = !!shown && !previewing && !applying && !unconfirmed && shown.seats === seats;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => { if (!applying) onClose(); }}>
@@ -180,15 +205,15 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
           <span>Seats</span>
           <button
             onClick={() => changeSeats(seats - 1)}
-            disabled={applying || seats <= floor}
+            disabled={applying || unconfirmed || seats <= floor}
             className="w-7 h-7 rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-40 disabled:hover:text-zinc-400 disabled:hover:border-[#1e1e2e] transition-colors"
             aria-label="Remove seat"
           >−</button>
           <span className="w-7 text-center text-sm font-semibold text-white" aria-live="polite">{seats}</span>
           <button
             onClick={() => changeSeats(seats + 1)}
-            disabled={applying}
-            className="w-7 h-7 rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-40 transition-colors"
+            disabled={applying || unconfirmed || seats >= MAX_SEATS}
+            className="w-7 h-7 rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-40 disabled:hover:text-zinc-400 disabled:hover:border-[#1e1e2e] transition-colors"
             aria-label="Add seat"
           >+</button>
           <span>
@@ -233,6 +258,10 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
           ) : null}
         </div>
 
+        {priceChanged && !error && (
+          <p className="mt-4 text-sm text-amber-300" role="status">Price updated — please review before confirming.</p>
+        )}
+
         {error && (
           <p className="mt-4 text-sm text-red-400" role="alert">
             {error.text}
@@ -261,14 +290,24 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={() => void confirm()}
-            disabled={!canConfirm}
-            className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 disabled:hover:bg-cyan-500 text-black text-sm font-semibold transition-colors"
-          >
-            {applying ? "Processing…" : preview && shown?.seats === seats ? `Confirm and pay ${money(preview.amount_due)}` : "Confirm and pay"}
-          </button>
+          {unconfirmed ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-sm font-semibold transition-colors"
+            >
+              Refresh
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void confirm()}
+              disabled={!canConfirm}
+              className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 disabled:hover:bg-cyan-500 text-black text-sm font-semibold transition-colors"
+            >
+              {applying ? "Processing…" : preview && shown?.seats === seats ? `Confirm and pay ${money(preview.amount_due)}` : "Confirm and pay"}
+            </button>
+          )}
         </div>
         <p className="mt-3 text-center text-[11px] text-zinc-600">Payments are processed by Stripe, our reseller and merchant of record.</p>
       </div>
