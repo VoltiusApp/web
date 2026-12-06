@@ -429,7 +429,7 @@ export function billingErrorMessage(err: unknown): string | null {
         : "Remove members before lowering seats.";
     }
     case "BILLING_MIGRATION_PENDING":
-      return "Billing is being upgraded, try again in a few minutes.";
+      return "Billing is moving to a new provider; contact us if you need a change now.";
     case "RESUME_FIRST":
       return "Resume your subscription before changing your plan.";
     case "DOWNGRADE_SCHEDULED":

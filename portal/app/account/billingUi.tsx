@@ -30,7 +30,9 @@ export function errorView(err: unknown, action: "upgrade" | "switch", generic: s
       case "RESUME_FIRST":
         return { text: "Resume your subscription before switching plans." };
       case "TRIAL_ACTIVE":
-        return { text: "Switch plans when your trial ends, or", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
+        return { text: "Plan changes open after your next renewal, or", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
+      case "UNSUPPORTED_CURRENCY":
+        return { text: "Plan changes aren't available in your billing currency yet,", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
       case "NOT_A_DOWNGRADE":
         return { text: "This plan is not below your current plan." };
     }
@@ -45,7 +47,9 @@ export function errorView(err: unknown, action: "upgrade" | "switch", generic: s
         ? { text: "", link: { href: invoiceUrl, label: "Finish your pending payment" } }
         : { text: "Finish your pending payment." };
     case "TRIAL_ACTIVE":
-      return { text: "Upgrade when your trial ends, or", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
+      return { text: "Plan changes open after your next renewal, or", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
+    case "UNSUPPORTED_CURRENCY":
+      return { text: "Plan changes aren't available in your billing currency yet,", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
     case "PLAN_MANAGED":
       return { text: "Your plan is managed by our team.", link: { href: `mailto:${CONTACT_EMAIL}`, label: "Contact us to change it." } };
   }
