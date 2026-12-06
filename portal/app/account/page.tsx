@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PLANS, PER_SEAT_PLAN_IDS, MIN_SEATS, planOrder, trialLabel, trialCardLabel } from "@shared/plans";
 import Image from "next/image";
-import { ApiError, CONTACT_EMAIL, apiBase, activateTrial, billingErrorMessage, getPromos, type Promos, type UpgradePlan, getCheckoutUrl, getPortalUrl, updateSeats, refreshJwt, getSubscription, cancelSubscription, resumeSubscription, resendVerificationEmail } from "../../lib/api";
+import { ApiError, DOWNGRADE_SCHEDULED_MESSAGE, apiBase, activateTrial, billingErrorMessage, cancelScheduledChange, getPromos, type DowngradePlan, type Promos, type ScheduledChange, type UpgradePlan, getCheckoutUrl, getPortalUrl, updateSeats, refreshJwt, getSubscription, cancelSubscription, resumeSubscription, resendVerificationEmail } from "../../lib/api";
 import EditEmailModal from "./EditEmailModal";
 import UpgradeModal from "./UpgradeModal";
+import DowngradeModal from "./DowngradeModal";
 import ChangePasswordModal from "./ChangePasswordModal";
 import ChangeHandleModal from "./ChangeHandleModal";
 import { useServerMeta } from "../../lib/serverMeta";
@@ -25,6 +26,10 @@ const PLAN_LABELS: Record<string, string> = {
 
 function asUpgradePlan(id: string | null): UpgradePlan | null {
   return id === "teams" || id === "business" ? id : null;
+}
+
+function asDowngradePlan(id: string): DowngradePlan | null {
+  return id === "pro" || id === "teams" ? id : null;
 }
 
 const allPlans = PLANS.map((plan) => ({
@@ -50,6 +55,12 @@ export default function AccountPage() {
   const [hasPaidSubscription, setHasPaidSubscription] = useState(false);
   const [usedSeats, setUsedSeats] = useState<number | null>(null);
   const [upgradePlan, setUpgradePlan] = useState<UpgradePlan | null>(null);
+  const [downgradePlan, setDowngradePlan] = useState<DowngradePlan | null>(null);
+  const [scheduledChange, setScheduledChange] = useState<ScheduledChange | null>(null);
+  const [billingInterval, setBillingInterval] = useState<"month" | "year" | null>(null);
+  // The card whose action met a scheduled change: it shows the "cancel it first" notice.
+  const [scheduledNoticeFor, setScheduledNoticeFor] = useState<string | null>(null);
+  const [keepLoading, setKeepLoading] = useState(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [subscriptionCancelled, setSubscriptionCancelled] = useState(false);
   const [renewsAt, setRenewsAt] = useState<number | null>(null);
@@ -130,7 +141,8 @@ export default function AccountPage() {
         const sub = await getSubscription(activeToken);
         applySubscription(sub);
         if (upgradeParam && (sub.has_paid_subscription ?? sub.has_ls_subscription) && planOrder(upgradeParam) > planOrder(sub.tier)) {
-          setUpgradePlan(upgradeParam);
+          if (sub.scheduled_change) setScheduledNoticeFor(upgradeParam);
+          else setUpgradePlan(upgradeParam);
         }
       } catch { /* fall through */ }
       if (upgradeParam) {
@@ -197,7 +209,7 @@ export default function AccountPage() {
         setReloadKey((k) => k + 1);
         if (hasPaidSubscription) {
           const target = asUpgradePlan(plan);
-          if (target && planOrder(target) > planOrder(tier ?? "free")) setUpgradePlan(target);
+          if (target && planOrder(target) > planOrder(tier ?? "free")) openUpgrade(target);
           else void handleManage();
         } else void handleUpgrade(plan, plan === "teams" ? teamsSeats : undefined);
       } else {
@@ -222,8 +234,35 @@ export default function AccountPage() {
     }
   }
 
+  function openUpgrade(target: UpgradePlan) {
+    if (scheduledChange) setScheduledNoticeFor(target);
+    else setUpgradePlan(target);
+  }
+
+  async function handleKeepPlan() {
+    if (!token) return;
+    setKeepLoading(true);
+    setError("");
+    try {
+      applySubscription(await cancelScheduledChange(token));
+      setScheduledNoticeFor(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "NO_SCHEDULED_CHANGE") {
+        setScheduledNoticeFor(null);
+        setReloadKey((k) => k + 1);
+      } else {
+        setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to cancel the scheduled change."));
+      }
+    } finally {
+      setKeepLoading(false);
+    }
+  }
+
   function applySubscription(sub: Awaited<ReturnType<typeof getSubscription>>) {
     setHasPaidSubscription(sub.has_paid_subscription ?? sub.has_ls_subscription);
+    setScheduledChange(sub.scheduled_change ?? null);
+    setBillingInterval(sub.interval ?? null);
+    if (!sub.scheduled_change) setScheduledNoticeFor(null);
     setUsedSeats(sub.used_seats);
     if (sub.seats !== null && (PER_SEAT_PLAN_IDS as string[]).includes(sub.tier)) setTeamsSeats(sub.seats);
     setSeatsUnlimited((PER_SEAT_PLAN_IDS as string[]).includes(sub.tier) && sub.effective_seats === null);
@@ -295,6 +334,11 @@ export default function AccountPage() {
       await updateSeats(seats, token);
       setTeamsSeats(seats);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "DOWNGRADE_SCHEDULED") {
+        setScheduledNoticeFor(tier);
+        setReloadKey((k) => k + 1);
+        return;
+      }
       setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to update seats."));
     } finally {
       setSeatsLoading(false);
@@ -410,6 +454,30 @@ export default function AccountPage() {
             setUpgradePlan(null);
             setReloadKey((k) => k + 1);
           }}
+          onBlocked={() => {
+            setScheduledNoticeFor(upgradePlan);
+            setUpgradePlan(null);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      {downgradePlan && token && billingEnabled && (
+        <DowngradeModal
+          plan={downgradePlan}
+          currentPlanName={PLAN_LABELS[tier] ?? tier}
+          effectiveAt={renewsAt}
+          interval={billingInterval}
+          initialSeats={teamsSeats}
+          minSeats={Math.max(MIN_SEATS, usedSeats ?? 0)}
+          membersLosingAccess={Math.max(0, (usedSeats ?? 0) - 1)}
+          token={token}
+          onClose={() => setDowngradePlan(null)}
+          onScheduled={(info) => {
+            applySubscription(info);
+            setDowngradePlan(null);
+            setReloadKey((k) => k + 1);
+          }}
         />
       )}
 
@@ -521,6 +589,14 @@ export default function AccountPage() {
                 {onTrial && billingEnabled && (
                   <p className="text-xs text-zinc-500 mt-1">Trial active — upgrade before it ends to keep cloud sync and your encrypted backup. Devices on the same network keep syncing for free.</p>
                 )}
+                {scheduledChange && billingEnabled && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2" role="status">
+                    <p className="text-sm text-amber-100">
+                      Switching to {PLAN_LABELS[scheduledChange.plan] ?? scheduledChange.plan} on {formatBillingDate(scheduledChange.effective_at)}
+                    </p>
+                    <KeepButton label={`Keep ${PLAN_LABELS[tier] ?? tier}`} loading={keepLoading} onKeep={() => void handleKeepPlan()} />
+                  </div>
+                )}
               </div>
               <a
                 href={DOWNLOAD_URL}
@@ -575,7 +651,14 @@ export default function AccountPage() {
                   seatsUnlimited={seatsUnlimited}
                   onChangeTeamsSeats={setTeamsSeats}
                   onUpgrade={handleUpgrade}
-                  onOpenUpgrade={setUpgradePlan}
+                  onOpenUpgrade={openUpgrade}
+                  onOpenDowngrade={setDowngradePlan}
+                  scheduledChange={scheduledChange}
+                  showScheduledNotice={scheduledNoticeFor === plan.id}
+                  onScheduledBlock={() => setScheduledNoticeFor(plan.id)}
+                  keepLabel={`Keep ${PLAN_LABELS[tier] ?? tier}`}
+                  keepLoading={keepLoading}
+                  onKeepPlan={() => void handleKeepPlan()}
                   trialAvailable={
                     plan.id === "pro" ? promos?.pro_trial_available === true
                     : plan.id === "teams" ? promos?.teams_trial_available === true
@@ -625,10 +708,23 @@ function formatBillingDate(timestamp: number | null): string | null {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(timestamp * 1000));
 }
 
+function KeepButton({ label, loading, onKeep }: { label: string; loading: boolean; onKeep: () => void }) {
+  return (
+    <button
+      onClick={onKeep}
+      disabled={loading}
+      className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-black font-semibold text-xs transition-colors"
+    >
+      {loading ? "Keeping…" : label}
+    </button>
+  );
+}
+
 function PlanCard({
   plan, billingPeriod, activePlanId, onTrial, hasPaidSubscription,
   subscriptionStatus, subscriptionCancelled, renewsAt, endsAt,
-  teamsSeats, seatsUnlimited, onChangeTeamsSeats, onUpgrade, onOpenUpgrade, onManage, onUpdateSeats,
+  teamsSeats, seatsUnlimited, onChangeTeamsSeats, onUpgrade, onOpenUpgrade, onOpenDowngrade, onManage, onUpdateSeats,
+  scheduledChange, showScheduledNotice, onScheduledBlock, keepLabel, keepLoading, onKeepPlan,
   trialAvailable, trialLoading, highlighted, onStartTrial,
   subscriptionActionLoading, onCancelSubscription, onResumeSubscription,
   checkoutLoading, portalLoading, seatsLoading,
@@ -647,6 +743,13 @@ function PlanCard({
   onChangeTeamsSeats: (n: number) => void;
   onUpgrade: (plan: string, seats?: number) => void;
   onOpenUpgrade: (plan: UpgradePlan) => void;
+  onOpenDowngrade: (plan: DowngradePlan) => void;
+  scheduledChange: ScheduledChange | null;
+  showScheduledNotice: boolean;
+  onScheduledBlock: () => void;
+  keepLabel: string;
+  keepLoading: boolean;
+  onKeepPlan: () => void;
   trialAvailable: boolean;
   trialLoading: boolean;
   highlighted: boolean;
@@ -694,13 +797,16 @@ function PlanCard({
 
   const trialAction = trialAvailable && (plan.id === "pro" || plan.id === "teams");
   const upgradeTarget = hasPaidSubscription && isUpgrade ? asUpgradePlan(plan.id) : null;
-  const contactToSwitch = hasPaidSubscription && !trialAction && !isUpgrade && plan.id !== "free";
+  const downgradeTarget = hasPaidSubscription && !trialAction && !isUpgrade && !isActive ? asDowngradePlan(plan.id) : null;
 
   function handleAction() {
     if (trialAvailable && (plan.id === "pro" || plan.id === "teams")) {
       onStartTrial(plan.id);
     } else if (upgradeTarget) {
-      onOpenUpgrade(upgradeTarget);
+      if (scheduledChange) onScheduledBlock();
+      else onOpenUpgrade(upgradeTarget);
+    } else if (downgradeTarget) {
+      onOpenDowngrade(downgradeTarget);
     } else if (plan.id === "free" || hasPaidSubscription) {
       onManage();
     } else {
@@ -804,7 +910,7 @@ function PlanCard({
           <span className="text-xs text-zinc-600">min. {MIN_SEATS}</span>
           {isActive && (
             <button
-              onClick={() => onUpdateSeats(teamsSeats)}
+              onClick={() => (scheduledChange ? onScheduledBlock() : onUpdateSeats(teamsSeats))}
               disabled={seatsLoading}
               className="ml-auto text-xs px-2.5 py-1 rounded-lg border border-[#1e1e2e] hover:border-zinc-600 text-zinc-400 hover:text-white transition-colors disabled:opacity-50"
             >
@@ -875,14 +981,6 @@ function PlanCard({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {contactToSwitch ? (
-          <a
-            href={`mailto:${CONTACT_EMAIL}`}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold text-center transition-all duration-200 border border-[#1e1e2e] hover:border-zinc-600 text-zinc-300 hover:text-white"
-          >
-            Contact us to switch
-          </a>
-          ) : (
           <button
             ref={trialRef}
             onClick={handleAction}
@@ -895,10 +993,16 @@ function PlanCard({
           >
             {actionLabel}
           </button>
-          )}
           {plan.trial && trialAvailable && (
             <p className="-mt-1 text-center text-xs text-zinc-600">{plan.trial}</p>
           )}
+        </div>
+      )}
+
+      {showScheduledNotice && scheduledChange && (
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3" role="status">
+          <p className="text-xs text-amber-100 leading-relaxed">{DOWNGRADE_SCHEDULED_MESSAGE}</p>
+          <KeepButton label={keepLabel} loading={keepLoading} onKeep={onKeepPlan} />
         </div>
       )}
 

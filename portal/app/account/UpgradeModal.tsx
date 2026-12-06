@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
-  CONTACT_EMAIL,
   applyUpgrade,
-  billingErrorMessage,
   previewUpgrade,
   type SubscriptionInfo,
   type UpgradePlan,
   type UpgradePreview,
 } from "../../lib/api";
+import { ErrorText, MAX_SEATS, SeatStepper, errorView as sharedErrorView, formatDate, formatMoney, formatPeriod, seatsUsedFloor, type ErrorView } from "./billingUi";
 
 interface Props {
   plan: UpgradePlan;
@@ -21,12 +20,13 @@ interface Props {
   token: string;
   onClose: () => void;
   onUpgraded: (info: SubscriptionInfo) => void;
+  /** Replaces the error when the server refuses with DOWNGRADE_SCHEDULED. */
+  onBlocked?: () => void;
 }
 
 const PLAN_NAMES: Record<UpgradePlan, string> = { teams: "Teams", business: "Business" };
 const GENERIC_ERROR = "Upgrade failed. Try again or contact us.";
 const UNCONFIRMED_ERROR = "We couldn't confirm your upgrade. You may already have been charged — refresh before trying again.";
-const MAX_SEATS = 1000;
 const CARD_BRANDS: Record<string, string> = {
   visa: "Visa",
   mastercard: "Mastercard",
@@ -42,45 +42,11 @@ interface Shown {
   preview: UpgradePreview;
 }
 
-interface ErrorView {
-  text: string;
-  link?: { href: string; label: string };
-}
-
-function formatMoney(minor: number, currency: string): string {
-  const format = new Intl.NumberFormat(undefined, { style: "currency", currency: currency.toUpperCase() });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(minor / 10 ** digits).replace("-", "−");
-}
-
-function formatDate(seconds: number): string {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(seconds * 1000));
-}
-
-function formatPeriod(from: number, to: number): string {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
-    .formatRange(new Date(from * 1000), new Date(to * 1000));
-}
-
 function errorView(err: unknown): ErrorView {
-  const mapped = billingErrorMessage(err);
-  if (mapped) return { text: mapped };
-  const body = err instanceof ApiError ? err.body : null;
-  const invoiceUrl = typeof body?.invoice_url === "string" ? body.invoice_url : null;
-  switch (err instanceof ApiError ? err.code : null) {
-    case "PAYMENT_PENDING":
-      return invoiceUrl
-        ? { text: "", link: { href: invoiceUrl, label: "Finish your pending payment" } }
-        : { text: "Finish your pending payment." };
-    case "TRIAL_ACTIVE":
-      return { text: "Upgrade when your trial ends, or", link: { href: `mailto:${CONTACT_EMAIL}`, label: "contact us." } };
-    case "PLAN_MANAGED":
-      return { text: "Your plan is managed by our team.", link: { href: `mailto:${CONTACT_EMAIL}`, label: "Contact us to change it." } };
-  }
-  return { text: typeof body?.message === "string" ? body.message : GENERIC_ERROR };
+  return sharedErrorView(err, "upgrade", GENERIC_ERROR);
 }
 
-export default function UpgradeModal({ plan, currentPlanName, initialSeats, minSeats, token, onClose, onUpgraded }: Props) {
+export default function UpgradeModal({ plan, currentPlanName, initialSeats, minSeats, token, onClose, onUpgraded, onBlocked }: Props) {
   const [floor, setFloor] = useState(minSeats);
   const [seats, setSeats] = useState(Math.max(minSeats, initialSeats));
   const [shown, setShown] = useState<Shown | null>(null);
@@ -92,12 +58,16 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
   const [unconfirmed, setUnconfirmed] = useState(false);
   const latest = useRef(0);
   const inFlight = useRef(false);
+  const blocked = useRef(onBlocked);
   const planName = PLAN_NAMES[plan];
 
+  useEffect(() => {
+    blocked.current = onBlocked;
+  }, [onBlocked]);
+
   const raiseFloor = useCallback((err: unknown) => {
-    const used = err instanceof ApiError && err.code === "SEATS_BELOW_MEMBERS" ? err.body?.used : null;
-    if (typeof used !== "number") return;
-    const atLeast = Math.min(used, MAX_SEATS);
+    const atLeast = seatsUsedFloor(err);
+    if (atLeast === null) return;
     setFloor((f) => Math.max(f, atLeast));
     setSeats((s) => Math.max(s, atLeast));
   }, []);
@@ -114,6 +84,10 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
       if (opts.compareTo !== undefined && preview.amount_due !== opts.compareTo) setPriceChanged(true);
     } catch (err) {
       if (id !== latest.current) return;
+      if (blocked.current && err instanceof ApiError && err.code === "DOWNGRADE_SCHEDULED") {
+        blocked.current();
+        return;
+      }
       setShown(null);
       raiseFloor(err);
       setError(errorView(err));
@@ -161,6 +135,10 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
       }
       inFlight.current = false;
       setApplying(false);
+      if (blocked.current && code === "DOWNGRADE_SCHEDULED") {
+        blocked.current();
+        return;
+      }
       setShown(null);
       if (!(err instanceof ApiError) || err.status >= 500) {
         latest.current++;
@@ -201,26 +179,13 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
           Your {currentPlanName} subscription becomes {planName}. {card ? "Same card, same renewal date." : "Same renewal date."}
         </p>
 
-        <div className="mb-4 flex items-center gap-2.5 text-xs text-zinc-500">
-          <span>Seats</span>
-          <button
-            onClick={() => changeSeats(seats - 1)}
-            disabled={applying || unconfirmed || seats <= floor}
-            className="w-7 h-7 rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-40 disabled:hover:text-zinc-400 disabled:hover:border-[#1e1e2e] transition-colors"
-            aria-label="Remove seat"
-          >−</button>
-          <span className="w-7 text-center text-sm font-semibold text-white" aria-live="polite">{seats}</span>
-          <button
-            onClick={() => changeSeats(seats + 1)}
-            disabled={applying || unconfirmed || seats >= MAX_SEATS}
-            className="w-7 h-7 rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-40 disabled:hover:text-zinc-400 disabled:hover:border-[#1e1e2e] transition-colors"
-            aria-label="Add seat"
-          >+</button>
-          <span>
-            min. {floor}
-            {preview && ` · billed ${preview.interval === "year" ? "annually" : "monthly"}`}
-          </span>
-        </div>
+        <SeatStepper
+          seats={seats}
+          floor={floor}
+          disabled={applying || unconfirmed}
+          onChange={changeSeats}
+          note={preview ? `billed ${preview.interval === "year" ? "annually" : "monthly"}` : undefined}
+        />
 
         <div className={`border-t border-[#1e1e2e] pt-3.5 transition-opacity ${previewing ? "opacity-50" : ""}`} aria-busy={previewing}>
           {preview && shown ? (
@@ -262,17 +227,7 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
           <p className="mt-4 text-sm text-amber-300" role="status">Price updated — please review before confirming.</p>
         )}
 
-        {error && (
-          <p className="mt-4 text-sm text-red-400" role="alert">
-            {error.text}
-            {error.link && (
-              <>
-                {error.text && " "}
-                <a href={error.link.href} className="underline hover:text-red-300">{error.link.label}</a>
-              </>
-            )}
-          </p>
-        )}
+        {error && <ErrorText error={error} />}
 
         {card && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#1e1e2e] bg-[#0a0a0f] px-3 py-2 text-xs text-zinc-400">

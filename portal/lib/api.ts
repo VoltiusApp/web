@@ -390,6 +390,34 @@ export type UpgradePlan = "teams" | "business";
 
 export const CONTACT_EMAIL = "contact@voltius.app";
 
+export const DOWNGRADE_SCHEDULED_MESSAGE = "You have a plan change scheduled. Cancel it before making other changes.";
+
+export type DowngradePlan = "pro" | "teams";
+
+export interface ScheduledChange {
+  plan: string;
+  seats: number | null;
+  effective_at: number;
+}
+
+export interface DowngradeResult extends SubscriptionInfo {
+  members_losing_access: number;
+}
+
+/** `seats` only for a per-seat target; the server defaults it to the current quantity. */
+export function scheduleDowngrade(plan: DowngradePlan, seats: number | undefined, token: string): Promise<DowngradeResult> {
+  return request<DowngradeResult>(
+    "/v1/billing/downgrade",
+    { method: "POST", body: JSON.stringify(seats === undefined ? { plan } : { plan, seats }) },
+    token,
+  );
+}
+
+/** 404 NO_SCHEDULED_CHANGE when nothing is scheduled. */
+export function cancelScheduledChange(token: string): Promise<SubscriptionInfo> {
+  return request<SubscriptionInfo>("/v1/billing/downgrade", { method: "DELETE" }, token);
+}
+
 /** Copy for the billing refusals any billing action can meet, else null. */
 export function billingErrorMessage(err: unknown): string | null {
   if (!(err instanceof ApiError)) return null;
@@ -404,6 +432,8 @@ export function billingErrorMessage(err: unknown): string | null {
       return "Billing is being upgraded, try again in a few minutes.";
     case "RESUME_FIRST":
       return "Resume your subscription before upgrading.";
+    case "DOWNGRADE_SCHEDULED":
+      return DOWNGRADE_SCHEDULED_MESSAGE;
     default:
       return null;
   }
@@ -444,6 +474,9 @@ export interface SubscriptionInfo {
   /** Absent on servers that predate Stripe billing. */
   has_paid_subscription?: boolean;
   billing_provider?: string | null;
+  /** Null until the subscription's next webhook fills it in. */
+  interval?: "month" | "year" | null;
+  scheduled_change?: ScheduledChange | null;
 }
 
 export interface InvitationDetails {
