@@ -61,6 +61,8 @@ export default function AccountPage() {
   // The card whose action met a scheduled change: it shows the "cancel it first" notice.
   const [scheduledNoticeFor, setScheduledNoticeFor] = useState<string | null>(null);
   const [keepLoading, setKeepLoading] = useState(false);
+  // The toggle follows the subscription's interval once, then stays the user's.
+  const periodSynced = useRef(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [subscriptionCancelled, setSubscriptionCancelled] = useState(false);
   const [renewsAt, setRenewsAt] = useState<number | null>(null);
@@ -140,6 +142,10 @@ export default function AccountPage() {
       try {
         const sub = await getSubscription(activeToken);
         applySubscription(sub);
+        if (!periodSynced.current && (sub.has_paid_subscription ?? sub.has_ls_subscription) && sub.interval) {
+          periodSynced.current = true;
+          setBillingPeriod(sub.interval === "year" ? "annual" : "monthly");
+        }
         if (upgradeParam && (sub.has_paid_subscription ?? sub.has_ls_subscription) && planOrder(upgradeParam) > planOrder(sub.tier)) {
           if (sub.scheduled_change) setScheduledNoticeFor(upgradeParam);
           else setUpgradePlan(upgradeParam);
