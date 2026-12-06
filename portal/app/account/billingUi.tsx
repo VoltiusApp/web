@@ -22,6 +22,9 @@ export function formatPeriod(from: number, to: number): string {
 
 export function errorView(err: unknown, action: "upgrade" | "switch", generic: string): ErrorView {
   const code = err instanceof ApiError ? err.code : null;
+  if (action === "upgrade" && code === "RESUME_FIRST") {
+    return { text: "Resume your subscription before upgrading." };
+  }
   if (action === "switch") {
     switch (code) {
       case "RESUME_FIRST":

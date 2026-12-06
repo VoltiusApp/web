@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { planById } from "@shared/plans";
-import { scheduleDowngrade, type DowngradePlan, type SubscriptionInfo } from "../../lib/api";
+import { ApiError, scheduleDowngrade, type DowngradePlan, type SubscriptionInfo } from "../../lib/api";
 import { ErrorText, MAX_SEATS, SeatStepper, errorView, formatDate, formatMoney, seatsUsedFloor, type ErrorView } from "./billingUi";
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
 }
 
 const GENERIC_ERROR = "Couldn't schedule the switch. Try again or contact us.";
+const UNCONFIRMED_ERROR = "We couldn't confirm the switch — refresh to see your current plan.";
 
 /** Price after the switch, in cents, from the portal's catalogue: annual plans bill twelve times the annual rate. */
 function priceFrom(plan: DowngradePlan, seats: number, interval: "month" | "year"): number | null {
@@ -41,6 +42,7 @@ export default function DowngradeModal({
   const [seats, setSeats] = useState(Math.min(MAX_SEATS, Math.max(minSeats, initialSeats)));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ErrorView | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -52,13 +54,13 @@ export default function DowngradeModal({
   }, [submitting, onClose]);
 
   function changeSeats(n: number) {
-    if (n < floor || n > MAX_SEATS || n === seats) return;
+    if (unconfirmed || n < floor || n > MAX_SEATS || n === seats) return;
     setSeats(n);
     setError(null);
   }
 
   async function confirm() {
-    if (inFlight.current) return;
+    if (inFlight.current || unconfirmed) return;
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
@@ -67,6 +69,11 @@ export default function DowngradeModal({
     } catch (err) {
       inFlight.current = false;
       setSubmitting(false);
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        setUnconfirmed(true);
+        setError({ text: UNCONFIRMED_ERROR });
+        return;
+      }
       const atLeast = seatsUsedFloor(err);
       if (atLeast !== null) {
         setFloor((f) => Math.max(f, atLeast));
@@ -102,7 +109,7 @@ export default function DowngradeModal({
           <SeatStepper
             seats={seats}
             floor={floor}
-            disabled={submitting}
+            disabled={submitting || unconfirmed}
             onChange={changeSeats}
             note={interval ? `billed ${interval === "year" ? "annually" : "monthly"}` : undefined}
           />
@@ -125,14 +132,24 @@ export default function DowngradeModal({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={() => void confirm()}
-            disabled={submitting}
-            className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 disabled:hover:bg-cyan-500 text-black text-sm font-semibold transition-colors"
-          >
-            {submitting ? "Scheduling…" : "Schedule switch"}
-          </button>
+          {unconfirmed ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-sm font-semibold transition-colors"
+            >
+              Refresh
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void confirm()}
+              disabled={submitting}
+              className="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 disabled:hover:bg-cyan-500 text-black text-sm font-semibold transition-colors"
+            >
+              {submitting ? "Scheduling…" : "Schedule switch"}
+            </button>
+          )}
         </div>
       </div>
     </div>

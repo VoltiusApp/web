@@ -431,7 +431,7 @@ export function billingErrorMessage(err: unknown): string | null {
     case "BILLING_MIGRATION_PENDING":
       return "Billing is being upgraded, try again in a few minutes.";
     case "RESUME_FIRST":
-      return "Resume your subscription before upgrading.";
+      return "Resume your subscription before changing your plan.";
     case "DOWNGRADE_SCHEDULED":
       return DOWNGRADE_SCHEDULED_MESSAGE;
     default:
