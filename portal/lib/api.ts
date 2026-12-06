@@ -30,6 +30,11 @@ export class ApiError extends Error {
       return null;
     }
   }
+
+  get code(): string | null {
+    const code = this.body?.error;
+    return typeof code === "string" ? code : null;
+  }
 }
 
 async function request<T>(
@@ -365,6 +370,61 @@ export function updateSeats(seats: number, token: string): Promise<void> {
   );
 }
 
+export interface UpgradePreview {
+  currency: string;
+  /** Minor units, tax included: what confirming charges. */
+  amount_due: number;
+  subtotal: number;
+  tax: number;
+  /** Unused time on the current plan, positive. */
+  credit: number;
+  lines: { description: string; amount: number }[];
+  next_renewal_at: number;
+  next_renewal_amount: number;
+  interval: "month" | "year";
+  card: { brand: string; last4: string } | null;
+  proration_date: number;
+}
+
+export type UpgradePlan = "teams" | "business";
+
+export const CONTACT_EMAIL = "contact@voltius.app";
+
+/** Copy for the billing refusals any billing action can meet, else null. */
+export function billingErrorMessage(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  switch (err.code) {
+    case "SEATS_BELOW_MEMBERS": {
+      const used = err.body?.used;
+      return typeof used === "number"
+        ? `You have ${used} members; remove members before lowering seats below ${used}.`
+        : "Remove members before lowering seats.";
+    }
+    case "BILLING_MIGRATION_PENDING":
+      return "Billing is being upgraded, try again in a few minutes.";
+    case "RESUME_FIRST":
+      return "Resume your subscription before upgrading.";
+    default:
+      return null;
+  }
+}
+
+export function previewUpgrade(plan: UpgradePlan, seats: number, token: string): Promise<UpgradePreview> {
+  return request<UpgradePreview>(
+    "/v1/billing/upgrade/preview",
+    { method: "POST", body: JSON.stringify({ plan, seats }) },
+    token,
+  );
+}
+
+export function applyUpgrade(plan: UpgradePlan, seats: number, prorationDate: number, token: string): Promise<SubscriptionInfo> {
+  return request<SubscriptionInfo>(
+    "/v1/billing/upgrade",
+    { method: "POST", body: JSON.stringify({ plan, seats, proration_date: prorationDate }) },
+    token,
+  );
+}
+
 export interface RefreshResponse {
   jwt_token: string;
 }
@@ -379,7 +439,11 @@ export interface SubscriptionInfo {
   effective_seats: number | null;
   used_seats: number | null;
   trial_ends_at: number | null;
+  /** Legacy name; read `has_paid_subscription ?? has_ls_subscription`. */
   has_ls_subscription: boolean;
+  /** Absent on servers that predate Stripe billing. */
+  has_paid_subscription?: boolean;
+  billing_provider?: string | null;
 }
 
 export interface InvitationDetails {

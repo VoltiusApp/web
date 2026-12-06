@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PLANS, PER_SEAT_PLAN_IDS, MIN_SEATS, planOrder, trialLabel, trialCardLabel } from "@shared/plans";
 import Image from "next/image";
-import { ApiError, apiBase, activateTrial, getPromos, type Promos, getCheckoutUrl, getPortalUrl, updateSeats, refreshJwt, getSubscription, cancelSubscription, resumeSubscription, resendVerificationEmail } from "../../lib/api";
+import { ApiError, CONTACT_EMAIL, apiBase, activateTrial, billingErrorMessage, getPromos, type Promos, type UpgradePlan, getCheckoutUrl, getPortalUrl, updateSeats, refreshJwt, getSubscription, cancelSubscription, resumeSubscription, resendVerificationEmail } from "../../lib/api";
 import EditEmailModal from "./EditEmailModal";
+import UpgradeModal from "./UpgradeModal";
 import ChangePasswordModal from "./ChangePasswordModal";
 import ChangeHandleModal from "./ChangeHandleModal";
 import { useServerMeta } from "../../lib/serverMeta";
@@ -21,6 +22,10 @@ const PLAN_LABELS: Record<string, string> = {
   pro_trial: "Pro (Trial)",
   teams_trial: "Teams (Trial)",
 };
+
+function asUpgradePlan(id: string | null): UpgradePlan | null {
+  return id === "teams" || id === "business" ? id : null;
+}
 
 const allPlans = PLANS.map((plan) => ({
   ...plan,
@@ -42,7 +47,9 @@ export default function AccountPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [teamsSeats, setTeamsSeats] = useState(3);
   const [seatsUnlimited, setSeatsUnlimited] = useState(false);
-  const [hasLsSubscription, setHasLsSubscription] = useState(false);
+  const [hasPaidSubscription, setHasPaidSubscription] = useState(false);
+  const [usedSeats, setUsedSeats] = useState<number | null>(null);
+  const [upgradePlan, setUpgradePlan] = useState<UpgradePlan | null>(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [subscriptionCancelled, setSubscriptionCancelled] = useState(false);
   const [renewsAt, setRenewsAt] = useState<number | null>(null);
@@ -70,6 +77,7 @@ export default function AccountPage() {
     const params = new URLSearchParams(window.location.search);
     const urlToken = params.get("token");
     const planParam = params.get("plan");
+    const upgradeParam = asUpgradePlan(params.get("upgrade"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the query string only exists after the static prerender
     setHighlightPlan(planParam === "pro" || planParam === "teams" ? planParam : null);
     if (urlToken) {
@@ -121,7 +129,15 @@ export default function AccountPage() {
       try {
         const sub = await getSubscription(activeToken);
         applySubscription(sub);
+        if (upgradeParam && (sub.has_paid_subscription ?? sub.has_ls_subscription) && planOrder(upgradeParam) > planOrder(sub.tier)) {
+          setUpgradePlan(upgradeParam);
+        }
       } catch { /* fall through */ }
+      if (upgradeParam) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("upgrade");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      }
 
       // Fetch account_id (needed for password/email change key derivation)
       try {
@@ -158,7 +174,7 @@ export default function AccountPage() {
       const { checkout_url } = await getCheckoutUrl(plan, token, seats, billingPeriod);
       window.location.href = checkout_url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to open checkout.");
+      setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to open checkout."));
     } finally {
       setCheckoutLoading(false);
     }
@@ -179,8 +195,11 @@ export default function AccountPage() {
       } else if (code === "TRIAL_UNAVAILABLE") {
         // No trial left for this account: fall back to the plan's regular action.
         setReloadKey((k) => k + 1);
-        if (hasLsSubscription) void handleManage();
-        else void handleUpgrade(plan, plan === "teams" ? teamsSeats : undefined);
+        if (hasPaidSubscription) {
+          const target = asUpgradePlan(plan);
+          if (target && planOrder(target) > planOrder(tier ?? "free")) setUpgradePlan(target);
+          else void handleManage();
+        } else void handleUpgrade(plan, plan === "teams" ? teamsSeats : undefined);
       } else {
         setError(err instanceof Error ? err.message : "Failed to start the trial.");
       }
@@ -197,15 +216,16 @@ export default function AccountPage() {
       const { portal_url } = await getPortalUrl(token);
       window.location.href = portal_url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to open billing portal.");
+      setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to open billing portal."));
     } finally {
       setPortalLoading(false);
     }
   }
 
   function applySubscription(sub: Awaited<ReturnType<typeof getSubscription>>) {
-    setHasLsSubscription(sub.has_ls_subscription);
-    if (sub.seats !== null) setTeamsSeats(sub.seats);
+    setHasPaidSubscription(sub.has_paid_subscription ?? sub.has_ls_subscription);
+    setUsedSeats(sub.used_seats);
+    if (sub.seats !== null && (PER_SEAT_PLAN_IDS as string[]).includes(sub.tier)) setTeamsSeats(sub.seats);
     setSeatsUnlimited((PER_SEAT_PLAN_IDS as string[]).includes(sub.tier) && sub.effective_seats === null);
     setTier(sub.tier);
     setSubscriptionStatus(sub.status);
@@ -229,7 +249,7 @@ export default function AccountPage() {
     try {
       applySubscription(await cancelSubscription(token));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to cancel subscription.");
+      setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to cancel subscription."));
     } finally {
       setSubscriptionActionLoading(null);
     }
@@ -242,7 +262,7 @@ export default function AccountPage() {
     try {
       applySubscription(await resumeSubscription(token));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resume subscription.");
+      setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to resume subscription."));
     } finally {
       setSubscriptionActionLoading(null);
     }
@@ -275,7 +295,7 @@ export default function AccountPage() {
       await updateSeats(seats, token);
       setTeamsSeats(seats);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update seats.");
+      setError(billingErrorMessage(err) ?? (err instanceof Error ? err.message : "Failed to update seats."));
     } finally {
       setSeatsLoading(false);
     }
@@ -297,13 +317,13 @@ export default function AccountPage() {
 
   if (!tier || meta === undefined) return null;
 
-  // Trial users have tier="pro" + trial_ends_at set but no LS subscription yet
+  // Trial users have tier="pro" + trial_ends_at set but no paid subscription yet
   const storedTrialEndsAt = typeof window !== "undefined"
     ? sessionStorage.getItem("trial_ends_at") : null;
   const onTrial = (tier === "pro" || tier === "teams")
     && storedTrialEndsAt !== null
     && Date.now() / 1000 < Number(storedTrialEndsAt)
-    && !hasLsSubscription;
+    && !hasPaidSubscription;
   const displayTier = onTrial ? `${tier}_trial` : tier;
   const activePlanId = onTrial ? tier : (displayTier ?? "free");
 
@@ -373,6 +393,22 @@ export default function AccountPage() {
             sessionStorage.setItem("refresh_token", newRefresh);
             setToken(newJwt);
             setShowChangePassword(false);
+          }}
+        />
+      )}
+
+      {upgradePlan && token && billingEnabled && (
+        <UpgradeModal
+          plan={upgradePlan}
+          currentPlanName={PLAN_LABELS[tier] ?? tier}
+          initialSeats={teamsSeats}
+          minSeats={Math.max(MIN_SEATS, usedSeats ?? 0)}
+          token={token}
+          onClose={() => setUpgradePlan(null)}
+          onUpgraded={(info) => {
+            applySubscription(info);
+            setUpgradePlan(null);
+            setReloadKey((k) => k + 1);
           }}
         />
       )}
@@ -530,7 +566,7 @@ export default function AccountPage() {
                   billingPeriod={billingPeriod}
                   activePlanId={activePlanId}
                   onTrial={onTrial}
-                  hasLsSubscription={hasLsSubscription}
+                  hasPaidSubscription={hasPaidSubscription}
                   subscriptionStatus={subscriptionStatus}
                   subscriptionCancelled={subscriptionCancelled}
                   renewsAt={renewsAt}
@@ -539,6 +575,7 @@ export default function AccountPage() {
                   seatsUnlimited={seatsUnlimited}
                   onChangeTeamsSeats={setTeamsSeats}
                   onUpgrade={handleUpgrade}
+                  onOpenUpgrade={setUpgradePlan}
                   trialAvailable={
                     plan.id === "pro" ? promos?.pro_trial_available === true
                     : plan.id === "teams" ? promos?.teams_trial_available === true
@@ -589,9 +626,9 @@ function formatBillingDate(timestamp: number | null): string | null {
 }
 
 function PlanCard({
-  plan, billingPeriod, activePlanId, onTrial, hasLsSubscription,
+  plan, billingPeriod, activePlanId, onTrial, hasPaidSubscription,
   subscriptionStatus, subscriptionCancelled, renewsAt, endsAt,
-  teamsSeats, seatsUnlimited, onChangeTeamsSeats, onUpgrade, onManage, onUpdateSeats,
+  teamsSeats, seatsUnlimited, onChangeTeamsSeats, onUpgrade, onOpenUpgrade, onManage, onUpdateSeats,
   trialAvailable, trialLoading, highlighted, onStartTrial,
   subscriptionActionLoading, onCancelSubscription, onResumeSubscription,
   checkoutLoading, portalLoading, seatsLoading,
@@ -600,7 +637,7 @@ function PlanCard({
   billingPeriod: "annual" | "monthly";
   activePlanId: string;
   onTrial: boolean;
-  hasLsSubscription: boolean;
+  hasPaidSubscription: boolean;
   subscriptionStatus: string | null;
   subscriptionCancelled: boolean;
   renewsAt: number | null;
@@ -609,6 +646,7 @@ function PlanCard({
   seatsUnlimited: boolean;
   onChangeTeamsSeats: (n: number) => void;
   onUpgrade: (plan: string, seats?: number) => void;
+  onOpenUpgrade: (plan: UpgradePlan) => void;
   trialAvailable: boolean;
   trialLoading: boolean;
   highlighted: boolean;
@@ -647,17 +685,23 @@ function PlanCard({
   const loading = checkoutLoading || portalLoading || trialLoading;
   const renewalDate = formatBillingDate(renewsAt);
   const cancellationDate = formatBillingDate(endsAt ?? renewsAt);
-  const showProLifecycle = plan.id === "pro" && isActive && hasLsSubscription && !onTrial;
+  const showProLifecycle = plan.id === "pro" && isActive && hasPaidSubscription && !onTrial;
 
   const trialRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (highlighted && trialAvailable) trialRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [highlighted, trialAvailable]);
 
+  const trialAction = trialAvailable && (plan.id === "pro" || plan.id === "teams");
+  const upgradeTarget = hasPaidSubscription && isUpgrade ? asUpgradePlan(plan.id) : null;
+  const contactToSwitch = hasPaidSubscription && !trialAction && !isUpgrade && plan.id !== "free";
+
   function handleAction() {
     if (trialAvailable && (plan.id === "pro" || plan.id === "teams")) {
       onStartTrial(plan.id);
-    } else if (plan.id === "free" || hasLsSubscription) {
+    } else if (upgradeTarget) {
+      onOpenUpgrade(upgradeTarget);
+    } else if (plan.id === "free" || hasPaidSubscription) {
       onManage();
     } else {
       onUpgrade(plan.id, seats);
@@ -831,6 +875,14 @@ function PlanCard({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          {contactToSwitch ? (
+          <a
+            href={`mailto:${CONTACT_EMAIL}`}
+            className="w-full py-2.5 rounded-xl text-sm font-semibold text-center transition-all duration-200 border border-[#1e1e2e] hover:border-zinc-600 text-zinc-300 hover:text-white"
+          >
+            Contact us to switch
+          </a>
+          ) : (
           <button
             ref={trialRef}
             onClick={handleAction}
@@ -843,6 +895,7 @@ function PlanCard({
           >
             {actionLabel}
           </button>
+          )}
           {plan.trial && trialAvailable && (
             <p className="-mt-1 text-center text-xs text-zinc-600">{plan.trial}</p>
           )}
