@@ -51,6 +51,11 @@ const features = [
     desc: "Docker, Podman, Kubernetes and Proxmox LXC. Browse containers and pods, follow logs, open terminals — without leaving Voltius.",
   },
   {
+    icon: "lucide:database",
+    title: "Database client",
+    desc: "PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, reached through your jump hosts. Browse, query and edit tables on desktop and phone.",
+  },
+  {
     icon: "lucide:scroll-text",
     title: "Audit logs",
     desc: "Review recent vault activity without leaving your workspace.",
