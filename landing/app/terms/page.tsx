@@ -14,7 +14,7 @@ function planPriceSentence(plan: Plan): string {
   return `${priceLabel(plan.annualPrice)}${rate} (billed annually) or ${priceLabel(plan.monthlyPrice)}${rate} (billed monthly)${seats}.`;
 }
 
-const EFFECTIVE_DATE = "October 31, 2026";
+const EFFECTIVE_DATE = "December 6, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function TermsPage() {
@@ -60,8 +60,8 @@ export default function TermsPage() {
 
           <Section title="4. Subscriptions and payment">
             <p>
-              Paid plans are billed on a monthly or annual basis via our payment processor (Lemon
-              Squeezy). Prices are in USD and exclude applicable taxes (VAT or sales tax may be added
+              Paid plans are billed on a monthly or annual basis via Stripe, our reseller and merchant of
+              record. Prices are in USD and exclude applicable taxes (VAT or sales tax may be added
               at checkout). Subscriptions renew automatically unless cancelled before the renewal
               date. No refunds are issued for partial periods, except as required by applicable law.
             </p>

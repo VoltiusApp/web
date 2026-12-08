@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Voltius",
 };
 
-const EFFECTIVE_DATE = "October 31, 2026";
+const EFFECTIVE_DATE = "December 6, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function PrivacyPage() {
@@ -46,7 +46,8 @@ export default function PrivacyPage() {
                 password is never transmitted or stored.
               </li>
               <li>
-                <strong className="text-white">Billing:</strong> handled by Lemon Squeezy. We receive a
+                <strong className="text-white">Billing:</strong> handled by Stripe (Stripe Payments Europe, Ltd.,
+                Ireland), which acts as reseller and merchant of record for paid plans. We receive a
                 customer ID and subscription status; we do not store payment card details.
               </li>
               <li>
@@ -107,7 +108,7 @@ export default function PrivacyPage() {
                 </thead>
                 <tbody className="divide-y divide-[#1e1e2e]">
                   <Row p="Account management" d="Email, auth key" b="Contract performance" />
-                  <Row p="Payment processing" d="Email, Lemon Squeezy customer ID" b="Contract performance" />
+                  <Row p="Payment processing" d="Email, Stripe customer ID" b="Contract performance" />
                   <Row p="Security / abuse prevention" d="IP, logs" b="Legitimate interest" />
                   <Row p="Transactional emails" d="Email" b="Contract performance" />
                   <Row p="Update checks" d="IP, app version, OS, architecture" b="Legitimate interest" />
@@ -129,8 +130,8 @@ export default function PrivacyPage() {
             <p>We do not sell your data. We share it only with:</p>
             <ul className="list-disc pl-6 mt-2 space-y-1">
               <li>
-                <strong className="text-white">Lemon Squeezy</strong> — payment processing (USA;
-                adequacy decision / SCCs apply).
+                <strong className="text-white">Stripe</strong> — payment processing and merchant of record
+                (Ireland/USA; adequacy decision / SCCs apply).
               </li>
               <li>
                 <strong className="text-white">
