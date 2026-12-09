@@ -6,7 +6,7 @@ import { Icon } from "@iconify/react";
 import { getAssetsForPlatform, type Asset, type Device, type Platform } from "../lib/downloadAssets";
 import { GITHUB_REPO_URL } from "../lib/github";
 import { OBTAINIUM_ADD_URL } from "../lib/obtainium";
-import { APP_STORE_URL, GOOGLE_PLAY_URL } from "../lib/stores";
+import { APP_STORE_URL, GOOGLE_PLAY_URL, TESTFLIGHT_URL } from "../lib/stores";
 import CopyCommand from "./CopyCommand";
 
 type PlatformCard = {
@@ -278,6 +278,14 @@ export default function DownloadCards({ assets }: { assets: Asset[] }) {
             height={40}
             caption="iOS 16+, updates through the App Store"
           />
+        </div>
+        <div className="border-t border-white/5 pt-3">
+          <a
+            href={TESTFLIGHT_URL}
+            className="block rounded-lg px-3 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-cyan-400 transition-colors"
+          >
+            Beta on TestFlight: new versions before the App Store
+          </a>
         </div>
       </Card>
     </div>
