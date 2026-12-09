@@ -44,7 +44,7 @@ const platforms: readonly PlatformCard[] = [
     icon: "material-symbols:android",
     ext: "Obtainium · Google Play · .apk",
     platform: "android",
-    experimental: true,
+    experimental: false,
   },
 ];
 
