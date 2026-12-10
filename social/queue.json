@@ -11,28 +11,36 @@
     "date": "2026-10-12",
     "text": "Moving off Termius takes one click. Voltius reads your hosts, folders, keys and snippets straight from the installed app. No export file. No account.",
     "media": "video",
-    "visual": "V1 Termius"
+    "visual": "V1 Termius",
+    "youtubeTitle": "Migrate from Termius: import hosts, folders, keys and snippets in one click",
+    "youtubeText": "Moving off Termius takes one click. Voltius reads your hosts, folders, keys and snippets straight from the installed app. No export file. No account.\n\nhttps://voltius.app"
   },
   {
     "id": 9,
     "date": "2026-10-13",
     "text": "No account required. Install, add a host, connect. Signing up is optional, and it stays optional.",
     "media": "video",
-    "visual": "V3 cold open"
+    "visual": "V3 cold open",
+    "youtubeTitle": "SSH client with no account required: install, add a host, connect",
+    "youtubeText": "No account required. Install, add a host, connect. Signing up is optional, and it stays optional.\n\nhttps://voltius.app"
   },
   {
     "id": 24,
     "date": "2026-10-14",
     "text": "Force-quit Voltius in the middle of a build. Reopen it. Tabs, splits, scrollback and the running build are still there.",
     "media": "video",
-    "visual": "V3"
+    "visual": "V3",
+    "youtubeTitle": "Force-quit your SSH client mid-build and get tabs, splits and scrollback back",
+    "youtubeText": "Force-quit Voltius in the middle of a build. Reopen it. Tabs, splits, scrollback and the running build are still there.\n\nhttps://voltius.app"
   },
   {
     "id": 30,
     "date": "2026-10-15",
     "text": "Type once. Run on twelve servers.",
     "media": "video",
-    "visual": "V7"
+    "visual": "V7",
+    "youtubeTitle": "Run one command on 12 servers at once: SSH broadcast input in split panes",
+    "youtubeText": "Type once. Run on twelve servers.\n\nhttps://voltius.app"
   },
   {
     "id": 49,
@@ -44,7 +52,9 @@
     "date": "2026-10-19",
     "text": "Drag a folder from one server to another. It streams across as tar over SSH, straight through Voltius: nothing saved on your laptop, no temp archive on either host.",
     "media": "video",
-    "visual": "V6"
+    "visual": "V6",
+    "youtubeTitle": "Copy a folder from one server to another over SSH, no temp archive (SFTP host to host)",
+    "youtubeText": "Drag a folder from one server to another. It streams across as tar over SSH, straight through Voltius: nothing saved on your laptop, no temp archive on either host.\n\nhttps://voltius.app"
   },
   {
     "id": 35,
@@ -58,7 +68,9 @@
     "date": "2026-10-21",
     "text": "Still on PuTTY? Voltius imports your saved sessions with their proxies and tunnels, then gives you tabs, split panes and SFTP on top. Add your keys to the keychain once and every host can use them.",
     "media": "video",
-    "visual": "V1 PuTTY"
+    "visual": "V1 PuTTY",
+    "youtubeTitle": "Still on PuTTY? Import your saved sessions, tunnels and proxies, get tabs and SFTP",
+    "youtubeText": "Still on PuTTY? Voltius imports your saved sessions with their proxies and tunnels, then gives you tabs, split panes and SFTP on top. Add your keys to the keychain once and every host can use them.\n\nhttps://voltius.app"
   },
   {
     "id": 14,
@@ -72,7 +84,9 @@
     "date": "2026-10-23",
     "text": "Six built-in themes, one click each. Or make your own in the theme editor.",
     "media": "video",
-    "visual": "V9"
+    "visual": "V9",
+    "youtubeTitle": "SSH terminal themes: Dracula, Nord, Monokai, Tokyo Night in one click",
+    "youtubeText": "Six built-in themes, one click each. Or make your own in the theme editor.\n\nhttps://voltius.app"
   },
   {
     "id": 52,
@@ -101,21 +115,27 @@
     "date": "2026-10-28",
     "text": "Proxmox LXC and Docker containers in the same sidebar as your SSH hosts. Open a shell in one click.",
     "media": "video",
-    "visual": "V11"
+    "visual": "V11",
+    "youtubeTitle": "Open a shell in a Proxmox LXC or Docker container from your SSH host list",
+    "youtubeText": "Proxmox LXC and Docker containers in the same sidebar as your SSH hosts. Open a shell in one click.\n\nhttps://voltius.app"
   },
   {
     "id": 6,
     "date": "2026-10-29",
     "text": "300 servers in a spreadsheet? Import the CSV. Names, ports, users and tags come from its columns, not from an afternoon of copy-paste.",
     "media": "video",
-    "visual": "V1 CSV"
+    "visual": "V1 CSV",
+    "youtubeTitle": "Import hundreds of servers from a CSV into your SSH client: names, ports, users, tags",
+    "youtubeText": "300 servers in a spreadsheet? Import the CSV. Names, ports, users and tags come from its columns, not from an afternoon of copy-paste.\n\nhttps://voltius.app"
   },
   {
     "id": 29,
     "date": "2026-10-30",
     "text": "Every host, one keystroke.",
     "media": "video",
-    "visual": "trailer palette clip"
+    "visual": "trailer palette clip",
+    "youtubeTitle": "Connect to any SSH host with one keystroke: command palette (Ctrl+K)",
+    "youtubeText": "Every host, one keystroke.\n\nhttps://voltius.app"
   },
   {
     "id": 53,
@@ -152,7 +172,9 @@
     "date": "2026-11-04",
     "text": "MobaXterm sessions → Voltius in one click. Same hosts, now with E2EE sync across Linux, macOS, Windows and Android.",
     "media": "video",
-    "visual": "V1 MobaXterm"
+    "visual": "V1 MobaXterm",
+    "youtubeTitle": "Import MobaXterm sessions into a new SSH client in one click",
+    "youtubeText": "MobaXterm sessions → Voltius in one click. Same hosts, now with E2EE sync across Linux, macOS, Windows and Android.\n\nhttps://voltius.app"
   },
   {
     "id": 13,
@@ -178,28 +200,36 @@
     "date": "2026-11-10",
     "text": "Double-click a file on the server, edit it right in Voltius, Ctrl+S, and it's saved on the server. No scp round trip.",
     "media": "video",
-    "visual": "clip: edit + save"
+    "visual": "clip: edit + save",
+    "youtubeTitle": "Edit a config file on a remote server and save it with Ctrl+S, no scp",
+    "youtubeText": "Double-click a file on the server, edit it right in Voltius, Ctrl+S, and it's saved on the server. No scp round trip.\n\nhttps://voltius.app"
   },
   {
     "id": 41,
     "date": "2026-11-11",
     "text": "Serial console with DTR, RTS and break. For the router you bricked at 2 a.m.",
     "media": "video",
-    "visual": "V11 serial shot"
+    "visual": "V11 serial shot",
+    "youtubeTitle": "Serial console for routers: DTR, RTS and break signal in an SSH client",
+    "youtubeText": "Serial console with DTR, RTS and break. For the router you bricked at 2 a.m.\n\nhttps://voltius.app"
   },
   {
     "id": 4,
     "date": "2026-11-12",
     "text": "SecureCRT import is in. Point Voltius at your config and your session tree comes across, folders included.",
     "media": "video",
-    "visual": "V1 SecureCRT"
+    "visual": "V1 SecureCRT",
+    "youtubeTitle": "Import SecureCRT sessions into a new SSH client: your folder tree comes across",
+    "youtubeText": "SecureCRT import is in. Point Voltius at your config and your session tree comes across, folders included.\n\nhttps://voltius.app"
   },
   {
     "id": 26,
     "date": "2026-11-13",
     "text": "On tmux 3.2+, persistent sessions feel like plain SSH: native scroll, drag-select, Ctrl+F through history, mouse apps.",
     "media": "video",
-    "visual": "clip: Ctrl+F in scrollback"
+    "visual": "clip: Ctrl+F in scrollback",
+    "youtubeTitle": "tmux scrollback in an SSH client: native scroll, drag select, Ctrl+F search",
+    "youtubeText": "On tmux 3.2+, persistent sessions feel like plain SSH: native scroll, drag-select, Ctrl+F through history, mouse apps.\n\nhttps://voltius.app"
   },
   {
     "id": 11,
@@ -220,7 +250,9 @@
     "date": "2026-11-18",
     "text": "Sessions survive disconnects through tmux or screen on the host. You don't need to know tmux for this to work.",
     "media": "video",
-    "visual": "clip: drop Wi-Fi, reconnect"
+    "visual": "clip: drop Wi-Fi, reconnect",
+    "youtubeTitle": "Keep your SSH session alive when the connection drops (tmux or screen, auto-reconnect)",
+    "youtubeText": "Sessions survive disconnects through tmux or screen on the host. You don't need to know tmux for this to work.\n\nhttps://voltius.app"
   },
   {
     "id": 5,
@@ -234,7 +266,9 @@
     "date": "2026-11-20",
     "text": "Save a command once as a snippet, run it on any host from the side panel. Variables ask before they run.",
     "media": "video",
-    "visual": "clip: snippet run"
+    "visual": "clip: snippet run",
+    "youtubeTitle": "Save a command as a snippet and run it on any SSH host, with variables",
+    "youtubeText": "Save a command once as a snippet, run it on any host from the side panel. Variables ask before they run.\n\nhttps://voltius.app"
   },
   {
     "id": 20,
@@ -269,7 +303,9 @@
     "date": "2026-11-27",
     "text": "I wrote importers for Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC and CSV so nobody has to retype a hostname again. Which client should be next?",
     "media": "video",
-    "visual": "V1 supercut, 6 × 2 s"
+    "visual": "V1 supercut, 6 × 2 s",
+    "youtubeTitle": "Switch SSH client: import Termius, MobaXterm, PuTTY, SecureCRT, ZOC or CSV",
+    "youtubeText": "I wrote importers for Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC and CSV so nobody has to retype a hostname again. Which client should be next?\n\nhttps://voltius.app"
   },
   {
     "id": 27,

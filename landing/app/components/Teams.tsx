@@ -195,7 +195,7 @@ function KeyWrap() {
   );
 }
 
-export default function Teams() {
+export default function Teams({ pricingHref = "#pricing" }: { pricingHref?: string }) {
   const headerRef = useFadeIn(0);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -290,7 +290,7 @@ export default function Teams() {
 
         <div className="mt-12 flex flex-col sm:flex-row sm:items-center gap-4">
           <a
-            href="#pricing"
+            href={pricingHref}
             className="inline-flex justify-center text-sm font-medium px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black transition-all duration-200 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)]"
           >
             Try Teams free for {teams?.trial?.days ?? 14} days

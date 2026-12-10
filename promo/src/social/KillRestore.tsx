@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline } from '../components/take';
 import { accented } from '../components/Caption';
 import { clipFrames, drift, FootageClip, hold, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import kill from './takes/kill.json';
 
 const { WIDE, focus } = shots('laptop');
@@ -39,3 +40,8 @@ export const KillRestore: React.FC = () => (
     footer="persistent sessions · tmux on the host · workspace restore"
   />
 );
+
+// Dense split panes: the whole capture for all five cameras (BUILD, WIDE twice, BUILD, BUILD).
+const RECTS: Rect[] = Array(5).fill([640, 400, 1280]);
+
+export const KillRestoreVertical: React.FC = () => verticalOf(KillRestore({}), RECTS);

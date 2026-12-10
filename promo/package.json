@@ -5,7 +5,9 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render",
-    "render:all": "node render-all.mjs"
+    "render:all": "node render-all.mjs",
+    "lint:copy": "node lint-copy.mjs",
+    "test": "node --test lint-copy.test.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.532",

@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline } from '../components/take';
 import { accented } from '../components/Caption';
 import { clipFrames, drift, FootageClip, hold, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import broadcast from './takes/broadcast.json';
 
 const { WIDE, focus } = shots('window');
@@ -42,3 +43,8 @@ export const Broadcast: React.FC = () => (
     footer="split panes · broadcast input"
   />
 );
+
+// WIDE, the 12-pane grid, the left column of panes where the command is typed (twice), the grid again (twice).
+const RECTS: Rect[] = [[640, 400, 1280], [640, 400, 1280], [320, 400, 640], [320, 400, 640], [640, 400, 1280], [640, 400, 1280]];
+
+export const BroadcastVertical: React.FC = () => verticalOf(Broadcast({}), RECTS);

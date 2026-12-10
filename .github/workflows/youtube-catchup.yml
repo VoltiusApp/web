@@ -1,0 +1,50 @@
+name: youtube-catchup
+
+# Publishes the lot in social/youtube-lot.json to YouTube Shorts through Buffer, one per day, from tweets already posted on X.
+# MANUAL ONLY until Killian gives the go: there is deliberately no schedule here. To run it daily, add after `workflow_dispatch:`
+#   schedule:
+#     - cron: "17 16 * * *"   # the hour a Short should go out, UTC
+# and keep the concurrency group below: it is the same as the `social` workflow, so the two never rewrite the log issue at the same time.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "catchup-dry-run only reports the plan; catchup sends the next approved Short (one per day)"
+        type: choice
+        options: [catchup-dry-run, catchup]
+        default: catchup-dry-run
+      retry:
+        description: "Lot id whose error or draft entry should be cleared (mode catchup only; a started entry is never cleared)"
+        type: string
+        default: ""
+      force:
+        description: "With retry: also clear an ambiguous error. Check Buffer and YouTube first, the post may exist"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node social/post.mjs "$MODE" ${RETRY:+--retry "$RETRY"} ${RETRY:+$FORCE}
+        env:
+          MODE: ${{ inputs.mode }}
+          RETRY: ${{ inputs.retry }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          # Set the repository variable BUFFER_DRAFT to 1 to save Buffer drafts (Shorts stay private) instead of publishing.
+          BUFFER_DRAFT: ${{ vars.BUFFER_DRAFT }}
