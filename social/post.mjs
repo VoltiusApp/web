@@ -18,7 +18,6 @@ const LABEL = { approval: 'social-approval', approved: 'approved', log: 'social-
 const LOT_FILE = join(DIR, 'youtube-lot.json');
 const LOT = existsSync(LOT_FILE) ? JSON.parse(readFileSync(LOT_FILE, 'utf8')) : [];
 const CATCHUP_LEAD_MS = 2 * 60 * 1000;
-const APPROVALS_AHEAD = 3;
 const LINKEDIN_COMPOSER = 'https://www.linkedin.com/company/146696476/admin/page-posts/published/?share=true';
 const LINKEDIN_MAX = 3000;
 const YOUTUBE_TITLE_MAX = 100;
@@ -437,7 +436,7 @@ const stuck = (state) => {
 };
 
 async function ensureYoutubeApprovals(state, ytApprovals, write) {
-  const ahead = LOT.filter((id) => state.posted[id] && !state.youtube?.[id] && !normalPathShort(state, id) && !droppedShort(ytApprovals.get(id)) && verticalSha(id)).slice(0, APPROVALS_AHEAD);
+  const ahead = LOT.filter((id) => state.posted[id] && !state.youtube?.[id] && !normalPathShort(state, id) && !droppedShort(ytApprovals.get(id)) && verticalSha(id));
   for (const id of ahead) {
     const e = QUEUE.find((q) => q.id === id);
     const sha = verticalSha(id);

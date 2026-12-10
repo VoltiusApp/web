@@ -198,11 +198,11 @@ test('catchup-dry-run prints the plan and writes nothing, calls no Buffer', () =
   assert.equal(r.calls.filter((c) => c.method !== 'GET').length, 0, 'no write of any kind');
 });
 
-test('opens a YouTube approval issue per vertical for the next 3 lot entries that have none, with the file hash', () => {
+test('opens a YouTube approval issue per vertical for every remaining lot entry that has none, with the file hash', () => {
   const ctx = setup({ lot: [1, 2, 3, 4, 5], issues: [logIssue({ posted: Object.fromEntries([1, 2, 3, 4, 5].map((id) => [String(id), postedAt()])), skipped: {}, needs: [] })], scenario: {} });
   const r = run(ctx);
   const opened = r.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval'));
-  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [1, 2, 3]);
+  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [1, 2, 3, 4, 5]);
   assert.match(opened[0].body, new RegExp(`sha:${sha(vertical(1))}`));
   assert.equal(posts(r).length, 0, 'nothing is approved yet, so nothing is sent');
 });
@@ -292,7 +292,7 @@ test('a YouTube approval closed without the label is dropped and does not hold b
   const r = run(ctx);
   assert.equal(r.status, 0, r.out);
   const opened = r.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval') && i.number !== dropped.number);
-  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [2, 3, 4]);
+  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [2, 3, 4, 5]);
   assert.deepEqual(r.issues.find((i) => i.number === dropped.number), dropped, 'the dropped issue is left closed');
 });
 
