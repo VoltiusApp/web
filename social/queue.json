@@ -403,5 +403,77 @@
     "text": "Everything in the free list stays free. Paid plans add Voltius Cloud and teams; they never take features away.",
     "media": "video",
     "visual": "V10"
+  },
+  {
+    "id": 55,
+    "date": "2026-12-21",
+    "text": "24 tables and one question: what touches what? Open the ER diagram, find a table, cut it down to keys only. The database client and its ER diagram are free, for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite.",
+    "media": "video",
+    "visual": "campaign: ER diagram, find a table, keys only",
+    "youtubeTitle": "Free ER diagram for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite",
+    "youtubeText": "24 tables and one question: what touches what? Open the ER diagram, find a table, cut it down to keys only. The database client and its ER diagram are free, for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 56,
+    "date": "2026-12-22",
+    "text": "Invite a teammate by email. They accept, and the team's servers show up in their Voltius. Add a host on your side and it appears on theirs, live. Team vaults and invites are on the Teams plan.",
+    "media": "video",
+    "visual": "campaign: team invite, split screen",
+    "youtubeTitle": "Share SSH servers with your team: invite a teammate, hosts sync live",
+    "youtubeText": "Invite a teammate by email. They accept, and the team's servers show up in their Voltius. Add a host on your side and it appears on theirs, live. Team vaults and invites are on the Teams plan.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 57,
+    "date": "2026-12-23",
+    "text": "Which tables touch this one? Open its Relations tab, click a row, and that table opens. Every table has one, in the free database client.",
+    "media": "video",
+    "visual": "campaign: Relations tab",
+    "youtubeTitle": "Which tables touch this one? The Relations tab in a free database client",
+    "youtubeText": "Which tables touch this one? Open its Relations tab, click a row, and that table opens. Every table has one, in the free database client.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 58,
+    "date": "2026-12-28",
+    "text": "You run the server, you hold the password. Your contractor gets the Connect-Only role: they open the connection and never see the password behind it. Built-in roles come with the Teams plan.",
+    "media": "video",
+    "visual": "campaign: Connect-only, split screen",
+    "youtubeTitle": "Let a contractor connect to your server without seeing the password",
+    "youtubeText": "You run the server, you hold the password. Your contractor gets the Connect-Only role: they open the connection and never see the password behind it. Built-in roles come with the Teams plan.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 61,
+    "date": "2026-12-29",
+    "text": "Write a query. Run it. Export the rows as CSV, JSON, Excel or SQL INSERT. One free database client for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite.",
+    "media": "video",
+    "visual": "campaign: query, run, export to CSV",
+    "youtubeTitle": "Write a SQL query, run it, export the rows to CSV",
+    "youtubeText": "Write a query. Run it. Export the rows as CSV, JSON, Excel or SQL INSERT. One free database client for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 60,
+    "date": "2026-12-30",
+    "text": "Who invited whom, who joined, who connected: your team's audit log keeps it in one timeline, and one filter narrows it to a single member. Team audit logs are on the Teams plan.",
+    "media": "video",
+    "visual": "campaign: team audit log filtered by member",
+    "youtubeTitle": "Team audit log: who invited, joined and connected, filtered by member",
+    "youtubeText": "Who invited whom, who joined, who connected: your team's audit log keeps it in one timeline, and one filter narrows it to a single member. Team audit logs are on the Teams plan.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 59,
+    "date": "2027-01-04",
+    "text": "Your database only listens on a private network. Add the SSH host under Hosts Chaining and Voltius connects through it. No tunnel to start by hand, and the database client is free.",
+    "media": "video",
+    "visual": "campaign: database through an SSH jump host",
+    "youtubeTitle": "Connect to a database through an SSH jump host, no manual tunnel",
+    "youtubeText": "Your database only listens on a private network. Add the SSH host under Hosts Chaining and Voltius connects through it. No tunnel to start by hand, and the database client is free.\n\nhttps://voltius.app"
+  },
+  {
+    "id": 62,
+    "date": "2027-01-05",
+    "text": "View as: see exactly what a member can access, read-only. Team policy: enforce an auto-lock for every member. Both are on the Business plan.",
+    "media": "video",
+    "visual": "campaign: View as + auto-lock team policy",
+    "youtubeTitle": "View as a team member, read-only, and enforce an auto-lock policy",
+    "youtubeText": "View as: see exactly what a member can access, read-only. Team policy: enforce an auto-lock for every member. Both are on the Business plan.\n\nhttps://voltius.app"
   }
 ]
