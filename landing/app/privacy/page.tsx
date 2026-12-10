@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Voltius",
 };
 
-const EFFECTIVE_DATE = "December 9, 2026";
+const EFFECTIVE_DATE = "December 10, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function PrivacyPage() {
