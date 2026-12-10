@@ -1,0 +1,66 @@
+---
+title: "Share the Fleet, Keep the Keys Secret: Voltius for Teams"
+description: "How a team works in Voltius: one shared vault for hosts, keys and snippets, roles from Owner down to Connect-Only, an audit log of who did what, and a 14-day Teams trial that needs no credit card."
+date: "2026-12-28"
+draft: true
+category: "Product"
+tags:
+  - "Teams"
+  - "Security"
+  - "Audit"
+  - "Collaboration"
+---
+
+A team of three starts out sharing servers the way every small team does: a pinned message with the IP addresses, a key sent over chat to the new hire, and a spreadsheet that nobody trusts. When somebody leaves, nobody is sure which keys they had. When something breaks at night, nobody can say who touched the box last.
+
+Voltius for Teams replaces the pinned message with a shared vault, the chat with roles, and the guesswork with a log. Here is what each piece does, as it works in the app today.
+
+## One vault for the whole team
+
+Hosts, keys, identities and snippets live in a **team vault**. Everyone works from the same fleet, synced in real time: when one person adds a host or fixes a snippet, the others see it. You invite people to the team, and each of them gets the vault in their own Voltius.
+
+![The Acme Team vault: shared hosts with tags and live latency](/teams/team-vaults.webp)
+
+## Roles, down to Connect-Only
+
+Every member has a role. The built-in ones are:
+
+- **Owner**
+- **Manager**
+- **Editor**
+- **Member**
+- **Connect-Only**
+
+The last one is the one worth a second look. A Connect-Only member can open connections without ever seeing the credentials behind them. Someone who only needs to reach a server can reach it, and the key or password behind the connection is never shown to them.
+
+![Built-in team roles and what each one can do](/teams/teams-roles.webp)
+
+Business goes further, with custom roles, per-member and per-object permissions, and a **View as** preview, plus a team policy that locks any setting for every member.
+
+## An audit log you can filter
+
+Invites, role changes, connections and revealed secrets land in one timeline. Filter it by member, event or date, then export it. When you need to answer "who connected to this host last Tuesday?" or "who revealed this secret?", the answer is a filter away rather than a round of messages.
+
+![The team audit log: alice invited bob, bob joined, hosts created](/teams/teams-audit-logs.webp)
+
+Team audit logs are part of Teams. Voltius also keeps local audit logs on your own machine, on every plan.
+
+## Debug in the same terminal
+
+When two people need to look at the same problem, share a live terminal instead of describing it over chat. Everyone sees the same output, and you keep the keyboard until you hand over control. Teams includes 5 shared sessions with 10 participants each. Business raises that to 20 sessions with 50 participants each. For the details of how sharing and handing over control work, see [Share a Live Terminal, Hand Over the Keyboard](/blog/shared-terminals).
+
+## What the server can see
+
+Team vaults are encrypted on each member's device, so the server only ever relays ciphertext. When you invite someone, three things happen:
+
+1. Your device encrypts the vault and wraps its key for each member with their public key (X25519).
+2. Voltius Cloud stores the wrapped keys and the encrypted vault, which it cannot read.
+3. Your teammate unwraps the key with their private key and opens the vault.
+
+If you would rather keep the server in your own hands, you can [self-host it](https://docs.voltius.app/self-hosting/). Self-hosted servers unlock every team feature.
+
+## Try it before you decide
+
+Teams has a **14-day free trial, and no credit card is required**. You activate it yourself, then invite a colleague or two and try the roles, Connect-Only included, from both sides. Both Teams and Business are per seat, with a three-user minimum. Business has no trial.
+
+The [Teams page](/teams) has the full list of what each offer includes, and [the pricing section](/#pricing) has the current terms. When you are ready, [download Voltius](/#download) and start from there.

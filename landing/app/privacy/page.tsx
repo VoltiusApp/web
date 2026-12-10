@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Voltius",
 };
 
-const EFFECTIVE_DATE = "October 31, 2026";
+const EFFECTIVE_DATE = "December 9, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function PrivacyPage() {
@@ -111,6 +111,7 @@ export default function PrivacyPage() {
                   <Row p="Security / abuse prevention" d="IP, logs" b="Legitimate interest" />
                   <Row p="Transactional emails" d="Email" b="Contract performance" />
                   <Row p="Update checks" d="IP, app version, OS, architecture" b="Legitimate interest" />
+                  <Row p="Website visit count" d="Aggregated page totals only, no identifier" b="Legitimate interest" />
                 </tbody>
               </table>
             </div>
@@ -196,11 +197,21 @@ export default function PrivacyPage() {
             </p>
           </Section>
 
-          <Section title="9. Cookies">
+          <Section title="9. Cookies and visit counts">
             <p>
               The voltius.app website does not use tracking or advertising cookies. The account portal
               uses session cookies strictly necessary for authentication. No consent banner is required
               for strictly-necessary cookies under the ePrivacy Directive.
+            </p>
+            <p className="mt-3">
+              Visits are counted on voltius.app with Cloudflare Web Analytics, to learn which pages and
+              which links bring people to the site. This count sets no cookie and keeps no local storage
+              or other identifier on your device. We receive only totals per page, with the referring
+              site, country, browser and device type grouped together. We do not store IP addresses or
+              any identifier for this count, and we cannot tell whether two visits come from the same
+              person. Cloudflare states that it does not track individual end users across its
+              customers&apos; sites. The count covers the website only; the application and the account
+              portal do not send it anything.
             </p>
           </Section>
 

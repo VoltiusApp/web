@@ -1,0 +1,60 @@
+---
+title: "Query a Database Behind SSH Jump Hosts, in the Same App"
+description: "The Voltius database client handles PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, and can reach a server through the SSH jump hosts you already use. Run queries, review changes before they are written, commit by hand, dump and restore without pg_dump, and compare two databases. It is free."
+date: "2027-01-04"
+draft: true
+category: "Guide"
+tags:
+  - "Database"
+  - "SSH"
+  - "Jump hosts"
+  - "PostgreSQL"
+---
+
+The database is not on the internet, which is the point. It listens on a private address, and the only way in is through a bastion, or two. So the usual routine is: open a terminal, start an SSH tunnel with the right flags, point a separate database tool at `localhost:5433`, and remember to close the tunnel afterwards.
+
+Voltius treats a database as a host, like any other, and gives it the same **jump hosts** you use for SSH. There is no tunnel to start by hand. The database client is free.
+
+## A database is a host
+
+Add a database host and pick the engine: PostgreSQL, MySQL, MariaDB, SQL Server or SQLite. The form takes the address, port and credentials, plus optional TLS with a CA certificate, an **environment** tag such as production, and a **read-only** switch.
+
+The **Hosts Chaining** row is where the jump hosts go. Add them with **Add Jump Host**, drag them into order, and Voltius connects through them one after another before it reaches the database. These are the same hosts you already have for SSH, so a bastion you set up once serves both. Connections go from your device through that chain to your server, and your connections live on your machines. No account is needed.
+
+Two conveniences for the usual setups:
+
+- **Find databases…** searches a host for PostgreSQL, MySQL, MariaDB and SQL Server, both in Docker or Podman containers and installed directly on the machine. You see a preview, untick what you do not want, and nothing is saved until you import. For a container, Voltius looks up its address on the host at each connect, so a restart or a redeploy does not break the saved host.
+- A MySQL, MariaDB or PostgreSQL host can use a **Unix socket** on the last jump host instead of TCP, which is handy when the database does not listen on the network at all.
+
+## Browse and query
+
+Once connected, the explorer lists the databases on the server, and tables open in their own tab with **Data**, **Structure** and **DDL** views. Data loads in chunks as you scroll, so a large table does not freeze anything, and column headers sort on the server. You can filter the whole table by column, or write your own WHERE condition.
+
+Queries run in tabs, with history and saved queries. **Explain** shows the plan of the statement at the cursor without running it, **Format SQL** tidies the selection or the whole query, and statements that drop, truncate or alter objects, or delete or update every row, ask before they run.
+
+## Changes wait until you review them
+
+Edit a cell in the results grid and nothing is written yet. The change is staged: the toolbar counts staged changes, **Review** shows the exact SQL that will run, **Apply** writes it, and **Discard** throws the changes away. On a host tagged as production, Apply asks for confirmation first, and a read-only host does not allow editing at all.
+
+If you want a bigger safety net, switch the session from **Auto-commit** to **Manual commit**. Your statements and applied grid changes then stay in one open transaction per database until you press **Commit** or **Rollback**. The status bar shows that a transaction is open and how many statements it holds, and closing the tab, or quitting, asks before an open transaction is rolled back. On PostgreSQL, a failed statement no longer aborts the whole transaction.
+
+## Dump and restore without pg_dump
+
+The usual advice is to run `pg_dump` or `mysqldump` on the server, which assumes you have a shell there and the tool installed. Voltius does both jobs itself, over the same connection:
+
+- **Dump to SQL** saves the tables and views you choose as a SQL file: structure, data, or both. An option adds `DROP … IF EXISTS` before each `CREATE`, so a restore replaces what is there.
+- **Restore from SQL** runs a SQL script, such as a dump, on the database. It runs in one transaction when the script allows it, lets you choose between stopping at the first error or continuing, and lists each statement that failed.
+
+Read the notes in the dump tool before you rely on it for backups. It does not include everything: on PostgreSQL, for example, triggers, routines and grants are not part of the file, and MySQL and MariaDB dumps leave out triggers, routines, events and grants. The tool tells you which, per engine.
+
+## Compare two databases
+
+**Compare structure** takes two databases and lists the differences between their tables and views. **Compare data** does the same for the rows of one table. In both cases Voltius writes the SQL that would make one side match the other. It does not run it: you can open it in a new query tab on the target, read it, and run it yourself, or save it as a file. The two databases can be on the same server or on two open database hosts. When the two are different engines, the differences are listed but no SQL is written.
+
+## On your phone too
+
+Browsing, querying, dumping, restoring and comparing also work in the mobile app. A few things are desktop only: the table designer and the [ER diagram](/blog/er-diagram-for-your-database).
+
+## Free, and separate from sync
+
+The database client is free, with or without an account. Syncing your hosts between devices through Voltius Cloud (Pro) is separate. [Download Voltius](/#download), add a jump host and a database host, and see [the database client page](/database) for the full list. Voltius is open source, so [the code is there to read](https://github.com/VoltiusApp/voltius).
