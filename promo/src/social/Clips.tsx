@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline, type At, type Seg, type Timeline } from '../components/take';
 import { accented, type CaptionCue } from '../components/Caption';
 import { type CamKey, clipFrames, drift, FootageClip, hold, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import palette from './takes/palette.json';
 import homelab from './takes/homelab.json';
 import serial from './takes/serial.json';
@@ -159,3 +160,22 @@ export const CLIP_IDS = Object.keys(CLIPS) as ClipId[];
 export const clipFramesOf = (id: ClipId) => clipFrames(CLIPS[id].tl);
 
 export const Clip: React.FC<{ id: ClipId }> = ({ id }) => <FootageClip device="window" {...CLIPS[id]} />;
+
+// One rect per camera of each clip, framing whole elements: the palette dialog, the terminal block with its tab bar, the side panel, the Serial dialog.
+const FULL: Rect = [640, 400, 1280];
+const PAL: Rect = FULL;
+const TERM_TABS: Rect = [450, 400, 900];
+const TERM_WIDE: Rect = [505, 400, 1010];
+const SIDE_PANEL: Rect = [1030, 410, 500];
+const TABS_4: Rect = [420, 400, 840];
+const RECTS: Partial<Record<ClipId, Rect[]>> = {
+  palette: [FULL, FULL, ...[0, 1, 2].flatMap(() => [PAL, PAL, TERM_TABS, TERM_TABS])],
+  homelab: [SIDE_PANEL, SIDE_PANEL, TABS_4, TABS_4, SIDE_PANEL, SIDE_PANEL, TABS_4, TABS_4],
+  serial: [FULL, [640, 400, 640], [640, 400, 700], [350, 400, 700], [350, 400, 700]],
+  snippet: [FULL, FULL, FULL, FULL],
+  scrollback: [TERM_WIDE, TERM_WIDE, TERM_WIDE, TERM_WIDE, TERM_WIDE, TERM_WIDE, FULL, FULL, FULL, FULL],
+  reconnect: [TABS_4, FULL, TABS_4, TABS_4],
+  edit: [[1015, 400, 530], TERM_TABS, TERM_TABS, TERM_TABS],
+};
+
+export const ClipVertical: React.FC<{ id: ClipId }> = ({ id }) => verticalOf(Clip({ id }), RECTS[id] ?? []);

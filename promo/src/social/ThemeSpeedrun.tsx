@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline, type Seg } from '../components/take';
 import { accented } from '../components/Caption';
 import { clipFrames, FootageClip, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import themes from './takes/themes.json';
 
 const { focus } = shots('window');
@@ -37,3 +38,8 @@ export const ThemeSpeedrun: React.FC = () => (
     footer="or make your own in the theme editor"
   />
 );
+
+// The terminal and the theme panel are both the story: the whole capture on every beat.
+const RECTS: Rect[] = Array(8).fill([640, 400, 1280]);
+
+export const ThemeSpeedrunVertical: React.FC = () => verticalOf(ThemeSpeedrun({}), RECTS);
