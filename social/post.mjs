@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Posts the next due tweet from queue.json to X, then opens an issue to post it on LinkedIn by hand.
-// Modes: check | dry-run | post | verify.
+// Posts the next due tweet from queue.json to X. A video with a social/media/<id>.vertical.mp4 next to it then goes to LinkedIn (main file)
+// and YouTube Shorts (vertical file) through Buffer; every other tweet, and any Buffer failure, falls back to an issue to post on LinkedIn by hand.
+// Modes: check | dry-run | post | verify | catchup-dry-run | catchup [--retry <id> [--force]].
+// catchup publishes the ordered lot in youtube-lot.json to YouTube Shorts only, one per day, from tweets already posted on X (see runCatchup).
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { getOrgId, listChannels, pickChannels, publishEntry } from './buffer.mjs';
 
 const DIR = import.meta.dirname;
 const MODE = process.argv[2] ?? 'dry-run';
@@ -11,9 +14,15 @@ const QUEUE = JSON.parse(readFileSync(join(DIR, 'queue.json'), 'utf8'));
 const LEAD_DAYS = 5;
 const CHUNK = 4 * 1024 * 1024;
 const TYPES = { mp4: 'video/mp4', mov: 'video/quicktime', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
-const LABEL = { approval: 'social-approval', approved: 'approved', log: 'social-log', linkedin: 'social-linkedin' };
+const LABEL = { approval: 'social-approval', approved: 'approved', log: 'social-log', linkedin: 'social-linkedin', ytApproval: 'youtube-approval', ytApproved: 'youtube-approved' };
+const LOT_FILE = join(DIR, 'youtube-lot.json');
+const LOT = existsSync(LOT_FILE) ? JSON.parse(readFileSync(LOT_FILE, 'utf8')) : [];
+const CATCHUP_LEAD_MS = 2 * 60 * 1000;
+const APPROVALS_AHEAD = 3;
 const LINKEDIN_COMPOSER = 'https://www.linkedin.com/company/146696476/admin/page-posts/published/?share=true';
 const LINKEDIN_MAX = 3000;
+const YOUTUBE_TITLE_MAX = 100;
+const BUFFER_DRAFT = ['1', 'true'].includes((process.env.BUFFER_DRAFT ?? '').toLowerCase());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const today = process.env.SOCIAL_TODAY ?? new Date().toISOString().slice(0, 10);
 const daysUntil = (date) => Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
@@ -26,10 +35,21 @@ const xLength = (text) =>
     return n + (light ? 1 : 2);
   }, 0);
 
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// `vertical` (9:16, for YouTube Shorts) only exists next to a video. The approval hash covers both files, so replacing either one asks again;
+// without a vertical file the hash is the main file's alone, as before.
 const mediaFile = (id) => {
   for (const ext of Object.keys(TYPES)) {
     const path = join(DIR, 'media', `${id}.${ext}`);
-    if (existsSync(path)) return { path, rel: `social/media/${id}.${ext}`, type: TYPES[ext], sha: createHash('sha256').update(readFileSync(path)).digest('hex') };
+    if (!existsSync(path)) continue;
+    const file = { path, rel: `social/media/${id}.${ext}`, type: TYPES[ext], sha: sha256(readFileSync(path)) };
+    const vpath = join(DIR, 'media', `${id}.vertical.mp4`);
+    if (file.type.startsWith('video/') && existsSync(vpath)) {
+      file.vertical = { path: vpath, rel: `social/media/${id}.vertical.mp4` };
+      file.sha = sha256(`${file.sha}:${sha256(readFileSync(vpath))}`);
+    }
+    return file;
   }
   return null;
 };
@@ -45,6 +65,17 @@ function check() {
     if (e.media && !['video', 'image'].includes(e.media)) errors.push(`#${e.id}: media must be video or image`);
     if (e.linkedin !== undefined && e.linkedin !== false && typeof e.linkedin !== 'string') errors.push(`#${e.id}: linkedin must be text or false`);
     if (typeof e.linkedin === 'string' && e.linkedin.length > LINKEDIN_MAX) errors.push(`#${e.id}: linkedin text ${e.linkedin.length} > ${LINKEDIN_MAX} characters`);
+    if (e.youtubeTitle !== undefined && typeof e.youtubeTitle !== 'string') errors.push(`#${e.id}: youtubeTitle must be text`);
+    else if (e.youtubeTitle !== undefined && e.youtubeTitle.length > YOUTUBE_TITLE_MAX) errors.push(`#${e.id}: youtubeTitle ${e.youtubeTitle.length} > ${YOUTUBE_TITLE_MAX} characters`);
+    if (e.youtubeText !== undefined && typeof e.youtubeText !== 'string') errors.push(`#${e.id}: youtubeText must be text`);
+  }
+  for (const id of LOT) {
+    const e = QUEUE.find((q) => q.id === id);
+    if (!e) errors.push(`#${id}: lot id is not in the queue`);
+    else {
+      if (e.media !== 'video') errors.push(`#${id}: lot id is not a video`);
+      if (typeof e.youtubeTitle !== 'string' || !e.youtubeTitle.trim()) errors.push(`#${id}: lot id needs a youtubeTitle`);
+    }
   }
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(`queue ok: ${QUEUE.length} tweets, longest ${Math.max(...QUEUE.map((e) => xLength(e.text)))} characters`);
@@ -77,7 +108,9 @@ async function request(base, auth, method, path, body) {
     headers['content-type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(url, { method, headers, body: payload });
+  // Media uploads send up to 4 MB per request and get a generous timeout; every other call gets a minute.
+  const timeout = path.startsWith('/2/media/upload') ? 5 * 60 * 1000 : 60 * 1000;
+  const res = await fetch(url, { method, headers, body: payload, signal: AbortSignal.timeout(timeout) });
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text}`);
   return text ? JSON.parse(text) : {};
@@ -108,15 +141,16 @@ async function upload(file) {
 
 async function ensureLabels() {
   const have = new Set((await gh('GET', '/labels?per_page=100')).map((l) => l.name));
-  const want = { [LABEL.approval]: 'a855f7', [LABEL.approved]: '22c55e', [LABEL.log]: '64748b', [LABEL.linkedin]: '0a66c2' };
+  const want = { [LABEL.approval]: 'a855f7', [LABEL.approved]: '22c55e', [LABEL.log]: '64748b', [LABEL.linkedin]: '0a66c2', [LABEL.ytApproval]: 'ff0000', [LABEL.ytApproved]: '22c55e' };
   for (const [name, color] of Object.entries(want)) if (!have.has(name)) await gh('POST', '/labels', { name, color });
 }
 
 const STATE_RE = /<!-- state:(.*?) -->/s;
 const MARK_RE = /<!-- social:(\d+) sha:(\w+) -->/;
 const LINKEDIN_RE = /<!-- linkedin:(\d+) -->/;
+const YT_MARK_RE = /<!-- youtube:(\d+) sha:(\w+) -->/;
 
-async function loadGitHub() {
+async function loadGitHub({ youtube = false } = {}) {
   const issues = async (label) => {
     const all = [];
     for (let page = 1; ; page++) {
@@ -137,7 +171,14 @@ async function loadGitHub() {
     const m = issue.body?.match(LINKEDIN_RE);
     if (m) linkedin.set(Number(m[1]), issue);
   }
-  return { log, state: { posted: {}, skipped: {}, needs: [], ...state }, approvals, linkedin };
+  const ytApprovals = new Map();
+  if (youtube) {
+    for (const issue of await issues(LABEL.ytApproval)) {
+      const m = issue.body?.match(YT_MARK_RE);
+      if (m) ytApprovals.set(Number(m[1]), { issue, sha: m[2], approved: issue.labels.some((l) => l.name === LABEL.ytApproved) });
+    }
+  }
+  return { log, state: { posted: {}, skipped: {}, needs: [], ...state }, approvals, linkedin, ytApprovals };
 }
 
 const linkedinBody = (e, file) => `Posted on X: https://x.com/i/status/${e.tweet}
@@ -158,9 +199,9 @@ const approvalBody = (e, file) => `**${e.date}** · ${e.visual}
 
 > ${e.text.replace(/\n/g, '\n> ')}
 
-Media: [${file.rel}](https://github.com/${REPO}/blob/main/${file.rel})
+Media: [${file.rel}](https://github.com/${REPO}/blob/main/${file.rel})${file.vertical ? `\nVertical (YouTube Short): [${file.vertical.rel}](https://github.com/${REPO}/blob/main/${file.vertical.rel})` : ''}
 
-Add the \`${LABEL.approved}\` label to let it post. Close the issue without the label to drop the tweet. Replacing the file asks for approval again.
+Add the \`${LABEL.approved}\` label to let it post. Close the issue without the label to drop the tweet. Replacing a file asks for approval again.
 
 <!-- social:${e.id} sha:${file.sha} -->`;
 
@@ -184,23 +225,68 @@ function linkedinStatus(issue) {
   return `[${issue.state_reason === 'not_planned' ? 'skipped' : 'posted'}](${issue.html_url})`;
 }
 
+function bufferStatus(buffer) {
+  if (!buffer) return '';
+  if (buffer.started) return 'in progress or interrupted';
+  const sent = [buffer.youtube && 'YouTube', buffer.linkedin && 'LinkedIn'].filter(Boolean).join(' + ');
+  const n = buffer.errors?.length ?? 0;
+  const notes = [
+    buffer.draft && 'draft',
+    n && `${n} error${n > 1 ? 's' : ''}, see run log`,
+    buffer.ambiguous?.length && `${buffer.ambiguous.join(' + ')} unknown, check Buffer`,
+    buffer.youtubeSkipped && 'Short skipped, one already went out that day',
+  ].filter(Boolean);
+  return `${sent ? `${sent} sent` : 'nothing sent'}${notes.length ? ` (${notes.join('; ')})` : ''}`;
+}
+
+function youtubeStatus(y) {
+  if (!y) return '';
+  if (y.draft) return `draft saved (slot ${y.slot}), clear with --retry`;
+  if (y.post) return `sent (slot ${y.slot})`;
+  if (y.started) return 'in progress or interrupted';
+  return `${y.ambiguous ? 'unknown, check Buffer and YouTube: ' : 'error: '}${String(y.error).slice(0, 60).replace(/\|/g, '/')}`;
+}
+
 function logBody(rows, state, linkedin) {
   const table = rows.map(({ e, status }) => {
     const done = state.posted[e.id];
-    return `| ${e.date} | #${e.id} | ${done ? `[posted](https://x.com/i/status/${done.tweet})` : status} | ${linkedinStatus(linkedin.get(e.id))} | ${e.text.slice(0, 60).replace(/\|/g, '/')}… |`;
+    return `| ${e.date} | #${e.id} | ${done ? `[posted](https://x.com/i/status/${done.tweet})` : status} | ${linkedinStatus(linkedin.get(e.id))} | ${bufferStatus(done?.buffer)} | ${youtubeStatus(state.youtube?.[e.id])} | ${e.text.slice(0, 60).replace(/\|/g, '/')}… |`;
   });
-  return `Updated by the \`social\` workflow at each run. One tweet posts per weekday from 15:17 UTC: the oldest due one that is ready. Media goes in \`social/media/<id>.mp4\` (or .png/.jpg/.gif); videos need the \`${LABEL.approved}\` label on their approval issue.
+  return `Updated by the \`social\` workflow at each run. One tweet posts per weekday from 15:17 UTC: the oldest due one that is ready. Media goes in \`social/media/<id>.mp4\` (or .png/.jpg/.gif); videos need the \`${LABEL.approved}\` label on their approval issue. A video with a \`<id>.vertical.mp4\` next to it also goes to LinkedIn and YouTube Shorts through Buffer.
 
-| Date | Tweet | Status | LinkedIn | Text |
-| --- | --- | --- | --- | --- |
+| Date | Tweet | Status | LinkedIn | Buffer | YouTube | Text |
+| --- | --- | --- | --- | --- | --- | --- |
 ${table.join('\n')}
 
 <!-- state:${JSON.stringify(state)} -->`;
 }
 
+let logIssue;
+async function saveLog(rows, state, linkedin) {
+  const body = logBody(rows, state, linkedin);
+  if (logIssue) await gh('PATCH', `/issues/${logIssue.number}`, { body });
+  else logIssue = await gh('POST', '/issues', { title: 'Social posting log', body, labels: [LABEL.log] });
+}
+
+// Never throws: returns what Buffer accepted plus the errors, and the caller falls back to the manual LinkedIn issue.
+async function publishToBuffer(e, file, platforms) {
+  const key = process.env.BUFFER_API_KEY;
+  try {
+    const orgId = await getOrgId(key);
+    const channels = pickChannels(await listChannels(orgId, key));
+    if (e.linkedin === false) delete channels.linkedin;
+    const result = await publishEntry({ entry: e, mainFile: file.path, verticalFile: file.vertical.path, channels, orgId, key, draft: BUFFER_DRAFT, platforms });
+    if (e.linkedin === false) result.errors = result.errors.filter((m) => !m.startsWith('linkedin:'));
+    return result;
+  } catch (err) {
+    return { errors: [`buffer: ${err.message}`] };
+  }
+}
+
 async function run(write) {
   if (write) await ensureLabels();
   const { log, state, approvals, linkedin } = await loadGitHub();
+  logIssue = log;
   // Only tweets posted from here on get a LinkedIn issue, so switching this on does not backfill the past.
   state.linkedinSince ??= new Date().toISOString();
   const rows = [];
@@ -239,6 +325,25 @@ async function run(write) {
     state.posted[next.e.id] = { tweet: data.id, at: new Date().toISOString() };
     next.status = 'posted';
     console.log(`posted #${next.e.id}: https://x.com/i/status/${data.id}`);
+    // Recorded right away: whatever happens next (Buffer, GitHub, a killed runner), a later run must not post this tweet again.
+    await saveLog(rows, state, linkedin);
+    if (next.file?.vertical) {
+      if (!process.env.BUFFER_API_KEY) console.log('BUFFER_API_KEY is not set: LinkedIn stays manual and no Short is published');
+      else {
+        // Marked before the call: if the runner dies inside Buffer, this entry is never sent again (LinkedIn falls back to the manual issue).
+        state.posted[next.e.id].buffer = { started: true, errors: [] };
+        await saveLog(rows, state, linkedin);
+        // One Short per day across both paths: a catch-up Short already sent today keeps this one off YouTube (LinkedIn still goes).
+        const capped = catchupShortToday(state);
+        if (capped) console.log(`a catch-up Short already went out today (#${capped}): no Short for #${next.e.id}, LinkedIn only`);
+        const result = await publishToBuffer(next.e, next.file, capped ? ['linkedin'] : ['linkedin', 'youtube']);
+        if (capped) result.youtubeSkipped = `a catch-up Short (#${capped}) already went out that day`;
+        if (BUFFER_DRAFT) result.draft = true;
+        state.posted[next.e.id].buffer = result;
+        console.log(`buffer #${next.e.id}${BUFFER_DRAFT ? ' (draft)' : ''}: ${bufferStatus(result)}${result.errors.map((m) => `\n  ${m}`).join('')}`);
+        await saveLog(rows, state, linkedin);
+      }
+    }
     if (next.approval) {
       await gh('POST', `/issues/${next.approval.issue.number}/comments`, { body: `Posted: https://x.com/i/status/${data.id}` });
       await gh('PATCH', `/issues/${next.approval.issue.number}`, { state: 'closed', state_reason: 'completed' });
@@ -246,7 +351,7 @@ async function run(write) {
   }
 
   // LinkedIn has no posting API without partner approval, so each posted tweet becomes an issue to post by hand.
-  const toLinkedin = rows.filter((r) => state.posted[r.e.id]?.at >= state.linkedinSince && r.e.linkedin !== false && !linkedin.has(r.e.id));
+  const toLinkedin = rows.filter((r) => state.posted[r.e.id]?.at >= state.linkedinSince && r.e.linkedin !== false && !state.posted[r.e.id].buffer?.linkedin && !linkedin.has(r.e.id));
   if (toLinkedin.length) console.log(`linkedin issue for ${toLinkedin.map((r) => `#${r.e.id}`).join(', ')}`);
   if (write) {
     for (const r of toLinkedin) {
@@ -259,17 +364,174 @@ async function run(write) {
   const needs = rows.filter((r) => r.status.startsWith('needs') && daysUntil(r.e.date) <= LEAD_DAYS).map((r) => r.e.id);
   const fresh = needs.filter((id) => !state.needs.includes(id));
   state.needs = needs;
-  const body = logBody(rows, state, linkedin);
-  const logIssue = log ?? (await gh('POST', '/issues', { title: 'Social posting log', body, labels: [LABEL.log] }));
-  if (log) await gh('PATCH', `/issues/${log.number}`, { body });
+  await saveLog(rows, state, linkedin);
   if (fresh.length) {
     const lines = rows.filter((r) => fresh.includes(r.e.id)).map((r) => `- #${r.e.id} on ${r.e.date}: add \`social/media/${r.e.id}.${r.e.media === 'video' ? 'mp4' : 'png'}\` (${r.e.visual})`);
     await gh('POST', `/issues/${logIssue.number}/comments`, { body: `Media needed in the next ${LEAD_DAYS} days:\n\n${lines.join('\n')}` });
   }
 }
 
+
+// ---- YouTube catch-up: the lot in youtube-lot.json goes to YouTube Shorts only, one per day, from tweets already posted on X. ----
+// Never calls X, never touches state.posted, never opens a LinkedIn issue. Everything it records lives in state.youtube[id]:
+//   { started, slot, at }  written and saved BEFORE Buffer is called (a runner killed inside Buffer leaves this, and the entry is never sent again)
+//   { post, slot, at }     Buffer accepted it; `slot` is the dueAt actually sent, after clamping
+//   { error, slot, at }    Buffer refused it, definitively (never retried automatically; `--retry` clears it)
+//   { error, ambiguous }   the createPost went out with no definitive answer (5xx, timeout, network): Buffer may hold the post,
+//                          so `--retry` refuses it unless `--force` is given after checking Buffer and YouTube
+//   any of these + draft   BUFFER_DRAFT was set: does not count toward the daily cap, and `--retry` clears it
+const verticalPath = (id) => join(DIR, 'media', `${id}.vertical.mp4`);
+const verticalSha = (id) => (existsSync(verticalPath(id)) ? sha256(readFileSync(verticalPath(id))) : null);
+
+const youtubeApprovalBody = (e, sha) => `**Short for #${e.id}** · ${e.visual}
+
+Title: ${e.youtubeTitle}
+
+Vertical: [social/media/${e.id}.vertical.mp4](https://github.com/${REPO}/blob/main/social/media/${e.id}.vertical.mp4)
+
+Add the \`${LABEL.ytApproved}\` label to let it go out (one Short per day, in lot order). Replacing the file asks again.
+
+<!-- youtube:${e.id} sha:${sha} -->`;
+
+// Any non-draft entry in state.youtube dated today counts, whatever its outcome. Returns its id.
+const catchupShortToday = (state) => Object.entries(state.youtube ?? {}).find(([, y]) => !y.draft && y.at?.slice(0, 10) === today)?.[0];
+
+// The catch-up cap also counts a non-draft Short the normal path sent today.
+const shortSentToday = (state) =>
+  Boolean(catchupShortToday(state)) ||
+  Object.values(state.posted).some((p) => p.buffer?.youtube && !p.buffer.draft && p.at?.slice(0, 10) === today);
+
+// The normal path already sent this tweet to YouTube, may have (started, ambiguous), so the catch-up leaves it alone.
+const normalPathShort = (state, id) => {
+  const b = state.posted[id]?.buffer;
+  return Boolean(b && (b.youtube || b.started || b.ambiguous?.includes('youtube')));
+};
+
+// An approval issue closed without the label drops that Short.
+const droppedShort = (a) => a?.issue.state === 'closed' && !a.approved;
+
+const eligible = (id, state, ytApprovals) => {
+  const e = QUEUE.find((q) => q.id === id);
+  const sha = verticalSha(id);
+  const a = ytApprovals.get(id);
+  if (!e || !e.youtubeTitle || !state.posted[id] || state.youtube?.[id] || normalPathShort(state, id) || !sha) return null;
+  if (!a?.approved || a.sha !== sha) return null;
+  return { e, file: verticalPath(id) };
+};
+
+const rowsOf = (state, approvals) =>
+  [...QUEUE].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).map((e) => {
+    const file = mediaFile(e.id);
+    return { e, file, status: statusOf(e, file, approvals.get(e.id), state) };
+  });
+
+const stuck = (state) => {
+  for (const id of LOT) {
+    const y = state.youtube?.[id];
+    if (y?.draft) console.log(`draft: #${id} was saved as a Buffer draft only; \`catchup --retry ${id}\` lets it go out for real`);
+    else if (y && !y.post) {
+      const why = y.started ? 'started' : y.ambiguous ? `unknown outcome: ${y.error}` : `error: ${y.error}`;
+      console.log(`needs a human: #${id} (${why}${y.started || y.ambiguous ? ', check Buffer and YouTube before touching it' : ''})`);
+    }
+  }
+};
+
+async function ensureYoutubeApprovals(state, ytApprovals, write) {
+  const ahead = LOT.filter((id) => state.posted[id] && !state.youtube?.[id] && !normalPathShort(state, id) && !droppedShort(ytApprovals.get(id)) && verticalSha(id)).slice(0, APPROVALS_AHEAD);
+  for (const id of ahead) {
+    const e = QUEUE.find((q) => q.id === id);
+    const sha = verticalSha(id);
+    const a = ytApprovals.get(id);
+    if (a?.sha === sha) continue;
+    console.log(`${write ? '' : 'would open '}${a ? 'update' : 'open'} the YouTube approval issue for #${id}`);
+    if (!write) continue;
+    if (!a) {
+      const issue = await gh('POST', '/issues', { title: `Approve Short for #${id} (${e.visual})`, body: youtubeApprovalBody(e, sha), labels: [LABEL.ytApproval] });
+      ytApprovals.set(id, { issue, sha, approved: false });
+    } else {
+      await gh('PATCH', `/issues/${a.issue.number}`, { body: youtubeApprovalBody(e, sha), state: 'open' });
+      if (a.approved) await gh('DELETE', `/issues/${a.issue.number}/labels/${LABEL.ytApproved}`);
+      await gh('POST', `/issues/${a.issue.number}/comments`, { body: 'The video changed since it was approved. Add the label again to approve the new one.' });
+      ytApprovals.set(id, { ...a, sha, approved: false });
+    }
+  }
+}
+
+async function runCatchup(write) {
+  if (write) await ensureLabels();
+  const first = await loadGitHub({ youtube: true });
+  stuck(first.state);
+  await ensureYoutubeApprovals(first.state, first.ytApprovals, write);
+  if (shortSentToday(first.state)) return console.log('a Short was already sent today');
+  const pick = LOT.map((id) => eligible(id, first.state, first.ytApprovals)).find(Boolean);
+  if (!pick) return console.log('nothing to send: no lot entry is posted on X, has its vertical file and a YouTube approval');
+  if (!write) return console.log(`next Short: #${pick.e.id} "${pick.e.youtubeTitle}"`);
+  const key = process.env.BUFFER_API_KEY;
+  if (!key) return console.log('BUFFER_API_KEY is not set: nothing sent');
+
+  // Fresh read right before writing: another run may have saved something since the first one.
+  const fresh = await loadGitHub({ youtube: true });
+  logIssue = fresh.log;
+  fresh.state.youtube ??= {};
+  if (shortSentToday(fresh.state)) return console.log('a Short was already sent today');
+  const next = LOT.map((id) => eligible(id, fresh.state, fresh.ytApprovals)).find(Boolean);
+  if (!next) return console.log('nothing to send after reloading the state');
+  const { e, file } = next;
+  const slot = process.env.CATCHUP_DUE_AT ?? new Date(Date.now() + CATCHUP_LEAD_MS).toISOString();
+  const at = `${today}T${new Date().toISOString().slice(11)}`; // dated by the same clock as the daily cap (SOCIAL_TODAY in tests)
+
+  // Recorded and saved first: whatever happens inside Buffer, a later run must not send this entry again.
+  const draft = BUFFER_DRAFT ? { draft: true } : {};
+  fresh.state.youtube[e.id] = { started: true, slot, at, ...draft };
+  await saveLog(rowsOf(fresh.state, fresh.approvals), fresh.state, fresh.linkedin);
+
+  let result;
+  try {
+    const orgId = await getOrgId(key);
+    const channels = pickChannels(await listChannels(orgId, key));
+    result = await publishEntry({ entry: e, verticalFile: file, channels: { youtube: channels.youtube }, orgId, key, draft: BUFFER_DRAFT, platforms: ['youtube'], dueAt: slot });
+  } catch (err) {
+    // getOrgId and listChannels only read: nothing can have been created, so this failure is definitive.
+    result = { errors: [`buffer: ${err.message}`] };
+  }
+  const sent = result.dueAt ?? slot;
+  const ambiguous = result.ambiguous?.includes('youtube') ? { ambiguous: true } : {};
+  fresh.state.youtube[e.id] = result.youtube
+    ? { post: result.youtube, slot: sent, at, ...draft }
+    : { error: result.errors.join('; ') || 'no post id', slot: sent, at, ...ambiguous, ...draft };
+  const outcome = result.youtube
+    ? `sent, slot ${sent}`
+    : `failed${ambiguous.ambiguous ? ' with no definitive answer, the post may exist: check Buffer and YouTube before any --retry' : ''}: ${fresh.state.youtube[e.id].error}`;
+  console.log(`youtube #${e.id}${BUFFER_DRAFT ? ' (draft)' : ''}: ${outcome}`);
+  await saveLog(rowsOf(fresh.state, fresh.approvals), fresh.state, fresh.linkedin);
+}
+
+// Clears an entry so the next run may try that Short again. A draft entry is always cleared (only a Buffer draft exists).
+// A definitive error is cleared. An ambiguous error is cleared only with --force, once Buffer and YouTube were checked by hand.
+// A started entry is never cleared: Killian checks Buffer and YouTube first, then edits the log by hand.
+async function retryCatchup(idArg, force) {
+  const id = Number(idArg);
+  if (!Number.isInteger(id)) throw new Error('usage: catchup --retry <id> [--force]');
+  const { log, state, approvals, linkedin } = await loadGitHub({ youtube: true });
+  logIssue = log;
+  const y = state.youtube?.[id];
+  if (!y) return console.log(`#${id} has no YouTube entry, nothing to clear`);
+  if (!y.draft) {
+    if (y.post) throw new Error(`#${id} was sent (${y.post}), nothing to retry`);
+    if (y.started) throw new Error(`#${id} is started: check Buffer and YouTube first, then edit the log by hand`);
+    if (y.ambiguous && !force) {
+      throw new Error(`#${id} failed with no definitive answer (${y.error}): Buffer may have created the post, so check Buffer and YouTube first; if no post exists there, run \`catchup --retry ${id} --force\``);
+    }
+  }
+  delete state.youtube[id];
+  await saveLog(rowsOf(state, approvals), state, linkedin);
+  console.log(`#${id}: ${y.draft ? 'draft' : 'error'} cleared, the next catchup run may send it`);
+}
+
 if (MODE === 'check') check();
 else if (MODE === 'verify') console.log('X account:', (await x('GET', '/2/users/me')).data);
 else if (MODE === 'dry-run') (check(), await run(false));
 else if (MODE === 'post') (check(), await run(true));
+else if (MODE === 'catchup-dry-run') (check(), await runCatchup(false));
+else if (MODE === 'catchup') (check(), process.argv[3] === '--retry' ? await retryCatchup(process.argv[4], process.argv.slice(5).includes('--force')) : await runCatchup(true));
 else throw new Error(`unknown mode ${MODE}`);
