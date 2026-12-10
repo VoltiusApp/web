@@ -13,7 +13,7 @@ const features = [
   {
     icon: "lucide:arrow-up-down",
     title: "No vendor lock-in",
-    desc: "Import from Termius, MobaXterm, PuTTY, KiTTY, SecureCRT, ZOC or CSV. Your data is always exportable as open JSON.",
+    desc: "Import from Termius, MobaXterm, PuTTY, KiTTY, SecureCRT, ZOC, Remmina, .rdp files or CSV. Your data is always exportable as open JSON.",
   },
   {
     icon: "lucide:lock-keyhole",
@@ -49,6 +49,11 @@ const features = [
     icon: "lucide:container",
     title: "Container management",
     desc: "Docker, Podman, Kubernetes and Proxmox LXC. Browse containers and pods, follow logs, open terminals — without leaving Voltius.",
+  },
+  {
+    icon: "lucide:screen-share",
+    title: "RDP & VNC remote desktops",
+    desc: "Open Windows, Linux and macOS desktops in tabs and split panes, next to your terminals. Native Rust, no guacd or FreeRDP, with touch gestures on phones.",
   },
   {
     icon: "lucide:database",
