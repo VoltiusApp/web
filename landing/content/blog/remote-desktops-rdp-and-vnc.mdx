@@ -1,0 +1,77 @@
+---
+title: "Remote Desktops in Voltius: RDP and VNC"
+description: "Voltius now opens RDP and VNC hosts in a tab, next to your terminals. Native Rust with no guacd or FreeRDP, certificates pinned like SSH host keys, touch controls on phones, and imports from MobaXterm, Remmina and .rdp files. Free on every plan."
+date: "2027-01-11"
+draft: true
+category: "Product"
+tags:
+  - "RDP"
+  - "VNC"
+  - "Remote desktop"
+  - "Security"
+---
+
+Most machines you manage have a shell. A few need a screen: a Windows server, a Mac mini in a cupboard, a Linux box with a desktop session. Until now that meant a second app for those, with its own host list and its own passwords.
+
+Voltius now has two more host types, RDP and VNC. They live in the same vault as your SSH hosts and open in the same tabs.
+
+## What it does
+
+Add a host, pick RDP (port 3389) or VNC (port 5900), and connect. Quick connect also takes `rdp://host` and `vnc://host:5901`. The host goes in your folders and tags, syncs with the rest of your vault, can sit in a team vault, and can connect through an SSH jump host or a SOCKS or HTTP proxy. Port knocking and Wake-on-LAN work too.
+
+A remote desktop opens in a tab or a split pane, like a terminal. The toolbar has Ctrl+Alt+Del, a Win/Super key, three scale modes (Fit, 1:1, and Resize, which resizes the remote desktop to the pane when the server supports it), View only, Fullscreen and Disconnect.
+
+Text copies both ways through the clipboard. Keys are sent as physical key codes, so your keyboard layout and AltGr work, and Caps Lock and Num Lock are synced when you click into the view. A tab you are not looking at stops drawing: RDP asks the server to stop sending output, and VNC stops asking for updates.
+
+![A Windows Server desktop open over RDP in a Voltius tab, next to an SSH tab, with the remote desktop toolbar above it](/remote-desktop/rdp-tab-windows-server.webp)
+*An RDP host in a tab next to an SSH session, with Resize on.*
+
+## Native Rust, nothing else to install
+
+A common way to add remote desktops to an app is to run a separate program for them, such as guacd from Apache Guacamole, or to build on FreeRDP. Voltius does neither. RDP uses IronRDP, a Rust library, and VNC is our own client, also in Rust. There is no daemon to start and no extra package to install.
+
+It also stays light. On our Windows CI runner, idle memory stayed the same, and the installed size grew by about 4 MB. The remote desktop screen only loads when you open a desktop.
+
+## Security
+
+RDP connects over TLS and signs in with NLA. Hosts in a domain use Kerberos, with the domain controller found from the domain or typed in the host form, and fall back to NTLM when Kerberos is unavailable. The old standard RDP security, without TLS, is refused. The server's certificate is pinned the first time you connect, in the same known-hosts store as your SSH host keys. If it changes later, Voltius shows a warning screen.
+
+VNC can sign in with no password, a VNC password, VeNCrypt with X.509 TLS (pinned the same way), or Apple Remote Desktop, which is what macOS Screen Sharing uses (username and password).
+
+Plain VNC is not encrypted. Voltius shows a "not encrypted" warning for it, unless the connection runs through an SSH jump host.
+
+## On a phone
+
+Remote desktops work on Android and iOS too. Touch works like a map:
+
+- tap to click, tap twice to double click
+- pinch to zoom, swipe with one finger to pan the zoomed view
+- swipe with two fingers to scroll
+- long press then move to drag
+- long press, or tap with two fingers, to right click
+
+The keyboard button in the toolbar opens the soft keyboard. Under the screen there is a row of extra keys: Ctrl, Alt, Shift, Win, Esc, Tab and the arrows. Tap a modifier once for the next key, or twice to lock it. Swipe up on an arrow for Home, End, Page Up and Page Down. A drawer holds the navigation keys, F1 to F12, and a System tab with Win, Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Tab, Alt+F4 and PrtSc. The row hides itself when a hardware keyboard is connected.
+
+![The same Windows desktop on a phone, with the toolbar on top and the extra-keys row at the bottom](/remote-desktop/rdp-phone-extra-keys.webp)
+*On a phone: the keyboard button in the toolbar, and the extra keys under the screen.*
+
+## Bring your hosts with you
+
+The importer now reads RDP and VNC sessions from MobaXterm. When it reads the installed app on Windows, saved passwords come along.
+
+It also reads `.rdp` files from Remote Desktop Connection: host, port, username and domain. A password saved in an `.rdp` file is tied to the Windows account that saved it, so it is not imported.
+
+On Linux, it reads Remmina profiles, with groups turned into folders. Passwords stored by Remmina itself are imported. Passwords kept in the system keyring are not.
+
+![The Voltius import review listing one SSH host and two remote desktops, an RDP host on port 3389 and a VNC host on port 5900, read from MobaXterm](/remote-desktop/import-mobaxterm-rdp-vnc.webp)
+*A MobaXterm import with an SSH session, an RDP session and a VNC session.*
+
+## Not there yet
+
+RDP does not do H.264 graphics, audio, files through the clipboard, drive redirection, multiple monitors or RD Gateway yet. The clipboard carries text only. If one of these keeps you on another app, [open an issue](https://github.com/VoltiusApp/voltius/issues). It helps us pick what comes next.
+
+## Free on every plan
+
+RDP and VNC are built in and free on every plan, with or without an account. There is no plugin to install. [Download Voltius](/#download), add a host, and pick RDP or VNC.
+
+Like the rest of Voltius, [the remote desktop code is open source](https://github.com/VoltiusApp/voltius).
