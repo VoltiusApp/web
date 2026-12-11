@@ -1,9 +1,9 @@
 ---
 title: "Remote Desktops in Voltius: RDP and VNC"
 description: "Voltius now opens RDP and VNC hosts in a tab, next to your terminals. Native Rust with no guacd or FreeRDP, certificates pinned like SSH host keys, touch controls on phones, and imports from MobaXterm, Remmina and .rdp files. Free on every plan."
-date: "2027-01-11"
-draft: true
+date: "2026-12-11"
 category: "Product"
+version: "0.94.2"
 tags:
   - "RDP"
   - "VNC"
@@ -19,7 +19,7 @@ Voltius now has two more host types, RDP and VNC. They live in the same vault as
 
 Add a host, pick RDP (port 3389) or VNC (port 5900), and connect. Quick connect also takes `rdp://host` and `vnc://host:5901`. The host goes in your folders and tags, syncs with the rest of your vault, can sit in a team vault, and can connect through an SSH jump host or a SOCKS or HTTP proxy. Port knocking and Wake-on-LAN work too.
 
-A remote desktop opens in a tab or a split pane, like a terminal. The toolbar has Ctrl+Alt+Del, a Win/Super key, three scale modes (Fit, 1:1, and Resize, which resizes the remote desktop to the pane when the server supports it), View only, Fullscreen and Disconnect.
+A remote desktop opens in a tab or a split pane, like a terminal. The toolbar has Ctrl+Alt+Del, a Win/Super key, three scale modes (Fit, 1:1, and Resize, which resizes the remote desktop to the pane when the server supports it and tells it your display scaling, so text stays the right size on high-resolution screens), View only, Fullscreen and Disconnect.
 
 Text copies both ways through the clipboard. Keys are sent as physical key codes, so your keyboard layout and AltGr work, and Caps Lock and Num Lock are synced when you click into the view. A tab you are not looking at stops drawing: RDP asks the server to stop sending output, and VNC stops asking for updates.
 
