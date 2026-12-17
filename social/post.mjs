@@ -260,6 +260,11 @@ ${table.join('\n')}
 <!-- state:${JSON.stringify(state)} -->`;
 }
 
+async function closeWithComment(number, body) {
+  await gh('POST', `/issues/${number}/comments`, { body });
+  await gh('PATCH', `/issues/${number}`, { state: 'closed', state_reason: 'completed' });
+}
+
 let logIssue;
 async function saveLog(rows, state, linkedin) {
   const body = logBody(rows, state, linkedin);
@@ -343,10 +348,7 @@ async function run(write) {
         await saveLog(rows, state, linkedin);
       }
     }
-    if (next.approval) {
-      await gh('POST', `/issues/${next.approval.issue.number}/comments`, { body: `Posted: https://x.com/i/status/${data.id}` });
-      await gh('PATCH', `/issues/${next.approval.issue.number}`, { state: 'closed', state_reason: 'completed' });
-    }
+    if (next.approval) await closeWithComment(next.approval.issue.number, `Posted: https://x.com/i/status/${data.id}`);
   }
 
   // LinkedIn has no posting API without partner approval, so each posted tweet becomes an issue to post by hand.
@@ -456,11 +458,22 @@ async function ensureYoutubeApprovals(state, ytApprovals, write) {
   }
 }
 
+// Also closes approvals of Shorts sent before this existed, so it runs on every catch-up, not only after a send.
+async function closeSentShortApprovals(state, ytApprovals) {
+  for (const [id, a] of ytApprovals) {
+    const y = state.youtube?.[id];
+    if (a.issue.state !== 'open' || !y?.post || y.draft) continue;
+    await closeWithComment(a.issue.number, `Sent to YouTube Shorts through Buffer (slot ${y.slot}).`);
+    a.issue.state = 'closed';
+  }
+}
+
 async function runCatchup(write) {
   if (write) await ensureLabels();
   const first = await loadGitHub({ youtube: true });
   stuck(first.state);
   await ensureYoutubeApprovals(first.state, first.ytApprovals, write);
+  if (write) await closeSentShortApprovals(first.state, first.ytApprovals);
   if (shortSentToday(first.state)) return console.log('a Short was already sent today');
   const pick = LOT.map((id) => eligible(id, first.state, first.ytApprovals)).find(Boolean);
   if (!pick) return console.log('nothing to send: no lot entry is posted on X, has its vertical file and a YouTube approval');
@@ -503,6 +516,7 @@ async function runCatchup(write) {
     : `failed${ambiguous.ambiguous ? ' with no definitive answer, the post may exist: check Buffer and YouTube before any --retry' : ''}: ${fresh.state.youtube[e.id].error}`;
   console.log(`youtube #${e.id}${BUFFER_DRAFT ? ' (draft)' : ''}: ${outcome}`);
   await saveLog(rowsOf(fresh.state, fresh.approvals), fresh.state, fresh.linkedin);
+  await closeSentShortApprovals(fresh.state, fresh.ytApprovals);
 }
 
 // Clears an entry so the next run may try that Short again. A draft entry is always cleared (only a Buffer draft exists).

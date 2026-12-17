@@ -319,3 +319,25 @@ test('check refuses a lot id that is not in the queue, not a video, or has no yo
     assert.match(r.out, what);
   }
 });
+
+test('closes the approval of the Short it sends and of Shorts sent earlier, never of a draft, an error or an unsent one', () => {
+  const youtube = {
+    1: { post: 'p1', slot: '2026-12-01T10:00:00.000Z', at: '2026-12-01T10:00:00.000Z' },
+    2: { post: 'p2', slot: 's', at: '2026-12-02T10:00:00.000Z', draft: true },
+    3: { error: 'boom', slot: 's', at: '2026-12-03T10:00:00.000Z' },
+  };
+  const ctx = setup({ lot: [1, 2, 3, 4, 5], youtube, issues: [logIssue({ posted: Object.fromEntries([1, 2, 3, 4, 5].map((id) => [String(id), postedAt()])), skipped: {}, needs: [], youtube }), ...[1, 2, 3, 4, 5].map((id) => approval(id))] });
+  const r = run(ctx);
+  assert.equal(r.status, 0, r.out);
+  const state = (id) => r.issues.find((i) => i.number === 60 + id).state;
+  assert.deepEqual([1, 2, 3, 4, 5].map(state), ['closed', 'open', 'open', 'closed', 'open']);
+  assert.ok(r.calls.some((c) => c.method === 'POST' && c.path.includes('/issues/61/comments') && c.body.includes('2026-12-01T10:00:00.000Z')));
+});
+
+test('catchup-dry-run closes nothing', () => {
+  const youtube = { 1: { post: 'p1', slot: 's', at: '2026-12-01T10:00:00.000Z' } };
+  const ctx = setup({ youtube, issues: [logIssue({ posted: { 1: postedAt(), 2: postedAt(), 3: postedAt() }, skipped: {}, needs: [], youtube }), approval(1), approval(2), approval(3)] });
+  const r = run(ctx, ['catchup-dry-run']);
+  assert.equal(r.status, 0, r.out);
+  assert.ok(!r.calls.some((c) => c.method === 'PATCH' || c.method === 'POST' && c.path?.includes('/issues')), 'no GitHub writes');
+});
