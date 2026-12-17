@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Voltius",
 };
 
-const EFFECTIVE_DATE = "December 10, 2026";
+const EFFECTIVE_DATE = "December 17, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function PrivacyPage() {
@@ -112,9 +112,19 @@ export default function PrivacyPage() {
                   <Row p="Transactional emails" d="Email" b="Contract performance" />
                   <Row p="Update checks" d="IP, app version, OS, architecture" b="Legitimate interest" />
                   <Row p="Website visit count" d="Aggregated page totals only, no identifier" b="Legitimate interest" />
+                  <Row p="Occasional one-to-one emails about the Service" d="Email, plan" b="Legitimate interest" />
                 </tbody>
               </table>
             </div>
+            <p className="mt-3">
+              Now and then the founder may write to you personally about how you use Voltius, for
+              example to offer a team trial. These emails are written one at a time, never sent in
+              bulk, and each one says how to opt out. Reply to say so, or write to{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-cyan-400 hover:underline">
+                {CONTACT_EMAIL}
+              </a>
+              , and we will not write again.
+            </p>
           </Section>
 
           <Section title="5. Data retention">
@@ -146,6 +156,10 @@ export default function PrivacyPage() {
               <li>
                 <strong className="text-white">Resend</strong> — transactional email delivery (USA;
                 Data Privacy Framework / SCCs apply).
+              </li>
+              <li>
+                <strong className="text-white">Google</strong> — Gmail, for the one-to-one emails in
+                section 4 (USA; Data Privacy Framework / SCCs apply).
               </li>
               <li>
                 <strong className="text-white">GitHub</strong> — hosts application downloads, release
