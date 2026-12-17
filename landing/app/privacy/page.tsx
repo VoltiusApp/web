@@ -67,7 +67,8 @@ export default function PrivacyPage() {
                 <strong className="text-white">Update checks:</strong> at startup and every 4 hours,
                 it asks updater.voltius.app whether a newer version exists, sending its version,
                 operating system and processor architecture. Your IP address is visible to the service,
-                as with any connection. These checks cannot be turned off; automatic downloads can.
+                as with any connection. Automatic downloads can be turned off in the app. An organisation
+                can turn the checks off entirely with its machine policy.
               </li>
               <li>
                 <strong className="text-white">Release notes:</strong> after an update, it downloads
