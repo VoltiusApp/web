@@ -26,7 +26,7 @@ const approval = (id, { ok = true, bytes = vertical(id), number = 60 + id } = {}
   body: `<!-- youtube:${id} sha:${sha(bytes)} -->`,
 });
 
-// ids: queue ids that are posted on X, have a vertical file and an approval. Everything is overridable.
+// ids: queue ids that are posted on X and have a vertical file. Everything is overridable.
 function setup({ lot = [1, 2, 3], queue, posted, media, issues, youtube, scenario = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'yt-catchup-'));
   dirs.push(root);
@@ -39,7 +39,7 @@ function setup({ lot = [1, 2, 3], queue, posted, media, issues, youtube, scenari
   const state = { posted: Object.fromEntries((posted ?? lot).map((id) => [String(id), postedAt()])), skipped: {}, needs: [], ...(youtube ? { youtube } : {}) };
   for (const id of media ?? lot) writeFileSync(join(social, 'media', `${id}.vertical.mp4`), vertical(id));
   mkdirSync(join(root, 'mock'));
-  const all_issues = issues ?? [logIssue(state), ...lot.map((id) => approval(id))];
+  const all_issues = issues ?? [logIssue(state)];
   writeFileSync(join(root, 'mock', 'scenario.json'), JSON.stringify({ ...scenario, issues: all_issues }));
   return { root, social, mock: join(root, 'mock'), state };
 }
@@ -74,21 +74,12 @@ test('picks the first eligible entry in lot order, not date order, and sends onl
   assert.equal(r.out.includes('buffer-test-key'), false);
 });
 
-test('skips entries that are not posted, have no vertical file, no approval, a stale approval, or are outside the lot', () => {
-  const lot = [1, 2, 3, 4, 5];
+test('skips entries that are not posted, have no vertical file, or are outside the lot', () => {
   const ctx = setup({
-    lot,
-    posted: [2, 3, 4, 5], // 1 not posted on X
-    media: [1, 3, 4, 5], // 2 has no vertical file
-    issues: [
-      logIssue({ posted: Object.fromEntries([2, 3, 4, 5, 6].map((id) => [String(id), postedAt()])), skipped: {}, needs: [] }),
-      approval(1), approval(2),
-      // 3: no approval at all
-      approval(4, { bytes: Buffer.from('another file') }), // stale sha
-      approval(5, { ok: false }), // not granted
-      approval(6), // 6 is outside the lot
-    ],
-    queue: [1, 2, 3, 4, 5, 6].map((id) => entry(id)),
+    lot: [1, 2],
+    posted: [2, 6], // 1 not posted on X
+    media: [1, 6], // 2 has no vertical file; 6 is outside the lot
+    queue: [1, 2, 6].map((id) => entry(id)),
   });
   const r = run(ctx);
   assert.equal(r.status, 0, r.out);
@@ -169,17 +160,13 @@ test('a Buffer error is recorded as error and never retried; --retry clears an e
   assert.equal(logState(refused).youtube['1'].started, true);
 });
 
-test('isolation: no X call, no LinkedIn issue, state.posted untouched, normal-path approval issues untouched', () => {
-  const normal = { number: 99, state: 'open', labels: [{ name: 'social-approval' }], body: '<!-- social:1 sha:abc -->' };
+test('isolation: no X call, no LinkedIn issue, state.posted untouched', () => {
   const ctx = setup();
-  const issues = JSON.parse(readFileSync(join(ctx.mock, 'scenario.json'), 'utf8')).issues.concat(normal);
-  writeFileSync(join(ctx.mock, 'scenario.json'), JSON.stringify({ issues }));
   const r = run(ctx);
   assert.equal(r.status, 0, r.out);
   assert.equal(r.calls.filter((c) => c.host === 'api.x.com').length, 0);
   assert.equal(r.issues.filter((i) => i.labels.some((l) => l.name === 'social-linkedin')).length, 0);
   assert.deepEqual(logState(r).posted, ctx.state.posted);
-  assert.deepEqual(r.issues.find((i) => i.number === 99), normal);
 });
 
 test('stale state: an entry another run saved after our first read is skipped', () => {
@@ -198,13 +185,11 @@ test('catchup-dry-run prints the plan and writes nothing, calls no Buffer', () =
   assert.equal(r.calls.filter((c) => c.method !== 'GET').length, 0, 'no write of any kind');
 });
 
-test('opens a YouTube approval issue per vertical for every remaining lot entry that has none, with the file hash', () => {
-  const ctx = setup({ lot: [1, 2, 3, 4, 5], issues: [logIssue({ posted: Object.fromEntries([1, 2, 3, 4, 5].map((id) => [String(id), postedAt()])), skipped: {}, needs: [] })], scenario: {} });
-  const r = run(ctx);
-  const opened = r.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval'));
-  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [1, 2, 3, 4, 5]);
-  assert.match(opened[0].body, new RegExp(`sha:${sha(vertical(1))}`));
-  assert.equal(posts(r).length, 0, 'nothing is approved yet, so nothing is sent');
+test('sends without any approval and opens no approval issue', () => {
+  const r = run(setup());
+  assert.equal(r.status, 0, r.out);
+  assert.equal(posts(r).length, 1);
+  assert.equal(r.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval')).length, 0);
 });
 
 test('BUFFER_DRAFT saves a private draft; CATCHUP_DUE_AT sets the slot; youtubeText is the description', () => {
@@ -274,26 +259,13 @@ test('a draft Short from the normal path does not block the catch-up', () => {
   assert.equal(posts(r).length, 1);
 });
 
-test('skips lot ids the normal path already sent to YouTube or left started, for sending and for approvals', () => {
+test('skips lot ids the normal path already sent to YouTube or left started', () => {
   const state = { posted: { 1: { ...postedAt(), buffer: { youtube: 'yt-0', errors: [] } }, 2: { ...postedAt(), buffer: { started: true, errors: [] } }, 3: postedAt() }, skipped: {}, needs: [] };
   const sent = run(setup({ issues: [logIssue(state), approval(1), approval(2), approval(3)] }));
   assert.equal(sent.status, 0, sent.out);
   assert.equal(posts(sent).length, 1);
   assert.match(posts(sent)[0].body, /Title 3/);
   assert.deepEqual(Object.keys(logState(sent).youtube), ['3']);
-  const ahead = run(setup({ issues: [logIssue(state)] }));
-  const opened = ahead.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval'));
-  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [3]);
-});
-
-test('a YouTube approval closed without the label is dropped and does not hold back the next ones', () => {
-  const dropped = { ...approval(1, { ok: false }), state: 'closed' };
-  const ctx = setup({ lot: [1, 2, 3, 4, 5], issues: [logIssue({ posted: Object.fromEntries([1, 2, 3, 4, 5].map((id) => [String(id), postedAt()])), skipped: {}, needs: [] }), dropped] });
-  const r = run(ctx);
-  assert.equal(r.status, 0, r.out);
-  const opened = r.issues.filter((i) => i.labels.some((l) => l.name === 'youtube-approval') && i.number !== dropped.number);
-  assert.deepEqual(opened.map((i) => Number(i.body.match(/youtube:(\d+)/)[1])), [2, 3, 4, 5]);
-  assert.deepEqual(r.issues.find((i) => i.number === dropped.number), dropped, 'the dropped issue is left closed');
 });
 
 test('the slot recorded is the dueAt sent to Buffer, after clamping a past CATCHUP_DUE_AT', () => {
@@ -320,7 +292,7 @@ test('check refuses a lot id that is not in the queue, not a video, or has no yo
   }
 });
 
-test('closes the approval of the Short it sends and of Shorts sent earlier, never of a draft, an error or an unsent one', () => {
+test('closes every open approval issue: a sent Short gets its slot, the others are told no approval is needed', () => {
   const youtube = {
     1: { post: 'p1', slot: '2026-12-01T10:00:00.000Z', at: '2026-12-01T10:00:00.000Z' },
     2: { post: 'p2', slot: 's', at: '2026-12-02T10:00:00.000Z', draft: true },
@@ -330,8 +302,12 @@ test('closes the approval of the Short it sends and of Shorts sent earlier, neve
   const r = run(ctx);
   assert.equal(r.status, 0, r.out);
   const state = (id) => r.issues.find((i) => i.number === 60 + id).state;
-  assert.deepEqual([1, 2, 3, 4, 5].map(state), ['closed', 'open', 'open', 'closed', 'open']);
-  assert.ok(r.calls.some((c) => c.method === 'POST' && c.path.includes('/issues/61/comments') && c.body.includes('2026-12-01T10:00:00.000Z')));
+  assert.deepEqual([1, 2, 3, 4, 5].map(state), ['closed', 'closed', 'closed', 'closed', 'closed']);
+  const comment = (n) => r.calls.find((c) => c.method === 'POST' && c.path.includes(`/issues/${n}/comments`))?.body ?? '';
+  assert.match(comment(61), /2026-12-01T10:00:00\.000Z/);
+  assert.match(comment(62), /No approval needed/);
+  assert.match(comment(64), /No approval needed/);
+  assert.equal(posts(r).length, 1, 'the unsent entry still goes out');
 });
 
 test('catchup-dry-run closes nothing', () => {

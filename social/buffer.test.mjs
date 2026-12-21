@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bufferRequest, getOrgId, listChannels, pickChannels, uploadVideo, youtubeMetadata, publishEntry } from './buffer.mjs';
+import { bufferRequest, getOrgId, listChannels, pickChannels, uploadAsset, youtubeMetadata, publishEntry } from './buffer.mjs';
 
 const KEY = 'test-key-not-real';
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -84,10 +84,10 @@ test('pickChannels finds youtube and linkedin', () => {
   assert.deepEqual(pickChannels([{ id: 'x', service: 'twitter' }]), {});
 });
 
-test('uploadVideo returns the asset id and sends the tus headers', async () => {
+test('uploadAsset returns the asset id and sends the tus headers', async () => {
   const file = tmpFile('clip.mp4', 123);
   const f = fakeFetch(uploadOk('asset1'));
-  assert.equal(await uploadVideo(file, 'org1', KEY, f), 'asset1');
+  assert.equal(await uploadAsset(file, 'org1', KEY, f), 'asset1');
   const { url, init } = f.calls[0];
   assert.equal(url, 'https://uploads.buffer.com/uploads');
   assert.equal(init.method, 'POST');
@@ -99,16 +99,16 @@ test('uploadVideo returns the asset id and sends the tus headers', async () => {
   assert.equal(init.body.length, 123);
 });
 
-test('uploadVideo refuses a file over 100 MB without any request', async () => {
+test('uploadAsset refuses a file over 100 MB without any request', async () => {
   const f = fakeFetch(uploadOk('a'));
-  await assert.rejects(() => uploadVideo(tmpFile('big.mp4', 10), 'o', KEY, f, { maxBytes: 5 }), /100 MB|too large/);
+  await assert.rejects(() => uploadAsset(tmpFile('big.mp4', 10), 'o', KEY, f, { maxBytes: 5 }), /100 MB|too large/);
   assert.equal(f.calls.length, 0);
 });
 
-test('uploadVideo throws on HTTP errors and on a missing id', async () => {
+test('uploadAsset throws on HTTP errors and on a missing id', async () => {
   const file = tmpFile();
-  await assert.rejects(() => uploadVideo(file, 'o', KEY, fakeFetch(() => new Response('x', { status: 500 }))), /500/);
-  await assert.rejects(() => uploadVideo(file, 'o', KEY, fakeFetch(() => json({}, 201))), /asset id/);
+  await assert.rejects(() => uploadAsset(file, 'o', KEY, fakeFetch(() => new Response('x', { status: 500 }))), /500/);
+  await assert.rejects(() => uploadAsset(file, 'o', KEY, fakeFetch(() => json({}, 201))), /asset id/);
 });
 
 test('youtubeMetadata uses youtubeTitle, else the first sentence, capped at 100', () => {
@@ -154,6 +154,17 @@ test('publishEntry falls back to entry.text for LinkedIn', async () => {
   const f = fakeFetch(uploadOk('a'), ok('li1'));
   await publishEntry({ ...base({ entry: { id: 1, text: 'Plain text' }, verticalFile: null }), fetchImpl: f });
   assert.match(bodies(f)[1], /text: "Plain text"/);
+});
+
+test('publishEntry posts an image as an image asset and a text-only entry with no asset', async () => {
+  const img = fakeFetch(uploadOk('img1'), ok('li1'));
+  await publishEntry({ ...base({ mainFile: tmpFile('shot.png'), verticalFile: null }), fetchImpl: img, platforms: ['linkedin'] });
+  assert.match(bodies(img)[1], /image: \{ id: "img1" \}/);
+  const text = fakeFetch(ok('li2'));
+  const out = await publishEntry({ ...base({ mainFile: undefined, verticalFile: null }), fetchImpl: text, platforms: ['linkedin'] });
+  assert.equal(out.linkedin, 'li2');
+  assert.equal(text.calls.length, 1, 'no upload');
+  assert.doesNotMatch(bodies(text)[0], /assets/);
 });
 
 test('publishEntry escapes quotes and newlines in text', async () => {
