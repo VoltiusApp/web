@@ -74,8 +74,8 @@ export function pickChannels(channels) {
   return out;
 }
 
-// Single-request tus upload (files up to 100 MB). Returns the asset id.
-export async function uploadVideo(file, orgId, key, fetchImpl = fetch, { maxBytes = MAX_UPLOAD } = {}) {
+// Single-request tus upload (files up to 100 MB), for images and videos alike. Returns the asset id.
+export async function uploadAsset(file, orgId, key, fetchImpl = fetch, { maxBytes = MAX_UPLOAD } = {}) {
   requireKey(key);
   const size = statSync(file).size;
   if (size > maxBytes) throw new Error(`${basename(file)} is too large (${size} bytes, limit 100 MB)`);
@@ -104,15 +104,17 @@ export function youtubeMetadata(entry) {
   return { title: (entry.youtubeTitle ?? first).trim().slice(0, 100), categoryId: '28', privacy: 'public' };
 }
 
-function createPostMutation({ channelId, text, assetId, dueAt, draft, youtube }) {
+const assetKind = (file) => (/\.(mp4|mov|m4v|webm)$/i.test(file) ? 'video' : 'image');
+
+function createPostMutation({ channelId, text, asset, dueAt, draft, youtube }) {
   const fields = [
     `channelId: ${gql(channelId)}`,
     `text: ${gql(text)}`,
     'schedulingType: automatic',
     'mode: customScheduled',
     `dueAt: ${gql(dueAt)}`,
-    `assets: [{ video: { id: ${gql(assetId)} } }]`,
   ];
+  if (asset) fields.push(`assets: [{ ${asset.kind}: { id: ${gql(asset.id)} } }]`);
   if (draft) fields.push('saveToDraft: true');
   if (youtube) {
     fields.push(`metadata: { youtube: { title: ${gql(youtube.title)}, categoryId: ${gql(youtube.categoryId)}, privacy: ${youtube.privacy}, type: short } }`);
@@ -137,10 +139,10 @@ export async function publishEntry({ entry, mainFile, verticalFile, channels, or
   const attempt = async (platform, file, build) => {
     let sent = false;
     try {
-      const assetId = await uploadVideo(file, orgId, key, fetchImpl);
+      const asset = file ? { kind: assetKind(file), id: await uploadAsset(file, orgId, key, fetchImpl) } : null;
       sent = true;
       out.dueAt = dueAt;
-      const data = await bufferRequest(build(assetId), key, fetchImpl);
+      const data = await bufferRequest(build(asset), key, fetchImpl);
       const id = data.createPost?.post?.id;
       if (!id) throw ambiguousError('no post id in response');
       out[platform] = id;
@@ -152,15 +154,14 @@ export async function publishEntry({ entry, mainFile, verticalFile, channels, or
 
   if (!out.linkedin && platforms.includes('linkedin')) {
     if (!channels.linkedin) out.errors.push('linkedin: no linkedin channel');
-    else if (!mainFile) out.errors.push('linkedin: no main file');
-    else await attempt('linkedin', mainFile, (assetId) => createPostMutation({ channelId: channels.linkedin, text: entry.linkedin ?? entry.text, assetId, dueAt, draft }));
+    else await attempt('linkedin', mainFile, (asset) => createPostMutation({ channelId: channels.linkedin, text: entry.linkedin ?? entry.text, asset, dueAt, draft }));
   }
   if (!out.youtube && platforms.includes('youtube')) {
     if (!verticalFile) out.errors.push('youtube: skipped, no vertical file');
     else if (!channels.youtube) out.errors.push('youtube: no youtube channel');
     else {
       const youtube = { ...youtubeMetadata(entry), ...(draft ? { privacy: 'private' } : {}) };
-      await attempt('youtube', verticalFile, (assetId) => createPostMutation({ channelId: channels.youtube, text: entry.youtubeText ?? entry.text, assetId, dueAt, draft, youtube }));
+      await attempt('youtube', verticalFile, (asset) => createPostMutation({ channelId: channels.youtube, text: entry.youtubeText ?? entry.text, asset, dueAt, draft, youtube }));
     }
   }
   return out;
