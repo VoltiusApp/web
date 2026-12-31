@@ -1,0 +1,17 @@
+# Names allowed to be visible in campaign captures (all fictive, throwaway distro).
+# Hosts, users, addresses
+demo@localhost:5432
+shop@localhost
+deploy@10.20.0.11:22
+10.20.0.11
+deploy
+web-01
+Local Machine
+# Fictive data
+Client Un / Client Deux / Client Trois / Client Quatre
+client1@example.test .. client4@example.test
+# Team accounts (video 56-62, throwaway server)
+owner@acme-demo.test
+maya@acme-demo.test
+# Paths shown by toasts/dialogs
+/root/exports/results.csv

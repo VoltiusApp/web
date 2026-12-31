@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline } from '../components/take';
 import { accented } from '../components/Caption';
 import { clipFrames, FootageClip, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import cold1 from './takes/cold1.json';
 import cold2 from './takes/cold2.json';
 
@@ -47,3 +48,8 @@ export const FirstRun: React.FC = () => (
     ]}
   />
 );
+
+// One rect per camera above: the welcome card, the whole screen, the whole New Host panel (twice), the whole screen, the terminal lines with their margin.
+const RECTS: Rect[] = [[640, 400, 560], [640, 400, 560], [640, 400, 1280], [1020, 480, 520], [1020, 480, 520], [640, 400, 1280], [330, 400, 660], [330, 400, 660]];
+
+export const FirstRunVertical: React.FC = () => verticalOf(FirstRun({}), RECTS);

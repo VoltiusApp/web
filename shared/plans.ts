@@ -46,6 +46,7 @@ export const PLANS: Plan[] = [
       "SFTP with drag & drop",
       "My devices: move files between your computers and phone (free account)",
       "Docker & serial console",
+      "RDP & VNC remote desktops",
       "Local network sync between your devices",
       "Gist, Cloudflare & S3 E2EE sync plugins",
       "Plugin system",

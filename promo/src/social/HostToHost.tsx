@@ -4,6 +4,7 @@ import { asTake, cutters, timeline } from '../components/take';
 import { accented, type CaptionCue } from '../components/Caption';
 import { C, MONO, SANS } from '../theme';
 import { clipFrames, FootageClip, hold, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import h2h from './takes/hosttohost.json';
 
 const { WIDE, focus } = shots('window');
@@ -84,3 +85,8 @@ export const HostToHost: React.FC<{ route: boolean }> = ({ route }) => (
     footer="SFTP · host to host · tar streaming"
   />
 );
+
+// One rect per camera of the route:false clip: the whole window, the whole window, the destination pane with the Transfers panel (four times; the middle buttons column is the left edge).
+const RECTS: Rect[] = [[640, 400, 1280], [640, 400, 1280], [950, 400, 660], [950, 400, 660], [950, 400, 660], [950, 400, 660]];
+
+export const HostToHostVertical: React.FC<{ route: boolean }> = ({ route }) => verticalOf(HostToHost({ route }), route ? [] : RECTS);

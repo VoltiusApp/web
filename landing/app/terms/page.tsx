@@ -14,7 +14,7 @@ function planPriceSentence(plan: Plan): string {
   return `${priceLabel(plan.annualPrice)}${rate} (billed annually) or ${priceLabel(plan.monthlyPrice)}${rate} (billed monthly)${seats}.`;
 }
 
-const EFFECTIVE_DATE = "December 6, 2026";
+const EFFECTIVE_DATE = "December 31, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function TermsPage() {

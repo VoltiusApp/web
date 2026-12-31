@@ -1,0 +1,76 @@
+{
+  "55": [
+    "24 tables. What touches what?",
+    "Open the ER diagram.",
+    "Find any table.",
+    "Cut the noise: keys only.",
+    "Voltius",
+    "A free database client with ER diagrams.",
+    "PostgreSQL · MySQL · MariaDB · SQL Server · SQLite",
+    "voltius.app"
+  ],
+  "57": [
+    "Which tables touch this one?",
+    "Open its Relations tab.",
+    "Click a row: that table opens.",
+    "Every table has its own.",
+    "Voltius",
+    "A free database client.",
+    "PostgreSQL · MySQL · MariaDB · SQL Server · SQLite",
+    "voltius.app"
+  ],
+  "61": [
+    "Write a query.",
+    "Run it.",
+    "Export the rows.",
+    "CSV, JSON, Excel, SQL INSERT.",
+    "Voltius",
+    "A free database client.",
+    "PostgreSQL · MySQL · MariaDB · SQL Server · SQLite",
+    "voltius.app"
+  ],
+  "59": [
+    "Reach a database through an SSH host.",
+    "Hosts Chaining: add the SSH host.",
+    "Connected via that host.",
+    "Voltius",
+    "A free database client.",
+    "PostgreSQL · MySQL · MariaDB · SQL Server · SQLite",
+    "voltius.app"
+  ],
+  "56": [
+    "Share your servers with your team.",
+    "Invite a teammate by email.",
+    "They accept. The servers are theirs too.",
+    "Add a host. It shows up for them, live.",
+    "Voltius",
+    "Team vaults, in sync for everyone.",
+    "Team vaults & invites: Teams plan.",
+    "voltius.app"
+  ],
+  "58": [
+    "You run the server. You see the password.",
+    "Your contractor gets Connect-only.",
+    "They connect. They never see the password.",
+    "Voltius",
+    "Roles for every member of the team.",
+    "Built-in roles, Connect-only included: Teams plan.",
+    "voltius.app"
+  ],
+  "60": [
+    "Your team's audit log.",
+    "Filter by member.",
+    "Voltius",
+    "Who invited, who joined, who connected.",
+    "Team audit logs: Teams plan.",
+    "voltius.app"
+  ],
+  "62": [
+    "View as: see what a member can access, read-only.",
+    "Team policy: enforce an auto-lock for everyone.",
+    "Voltius",
+    "Member preview and team policy for your team.",
+    "Business plan.",
+    "voltius.app"
+  ]
+}

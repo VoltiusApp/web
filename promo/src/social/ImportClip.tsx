@@ -2,6 +2,7 @@ import React from 'react';
 import { asTake, cutters, timeline, type Seg, type Take, type Timeline } from '../components/take';
 import { accented, type CaptionCue } from '../components/Caption';
 import { type CamKey, clipFrames, drift, FootageClip, hold, shots } from './FootageClip';
+import { verticalOf, type Rect } from './FootageVertical';
 import termius from './takes/import-termius.json';
 import mobaxterm from './takes/import-mobaxterm.json';
 import putty from './takes/import-putty.json';
@@ -81,3 +82,10 @@ const CLIPS = Object.fromEntries([...SOURCES.map((s) => [s, single(s)]), ['super
 export const importClipFrames = (source: ImportSource) => clipFrames(CLIPS[source].tl);
 
 export const ImportClip: React.FC<{ source: ImportSource }> = ({ source }) => <FootageClip device="window" {...CLIPS[source]} />;
+
+// Single clips, one rect per camera: WIDE, the Import/Export menu with the empty-state text (twice), the whole Import dialog (twice), the finished grid (twice).
+// The supercut cuts between dialogs and finished grids, so it shows the whole capture.
+const FULL: Rect = [640, 400, 1280];
+const SINGLE: Rect[] = [FULL, FULL, FULL, [640, 400, 740], [640, 400, 740], FULL, FULL];
+
+export const ImportClipVertical: React.FC<{ source: ImportSource }> = ({ source }) => verticalOf(ImportClip({ source }), source === 'supercut' ? [FULL, FULL] : SINGLE);

@@ -26,11 +26,14 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - if: github.event_name == 'pull_request'
+        run: node --test social/*.test.mjs
       - run: node social/post.mjs "$MODE"
         env:
           MODE: ${{ github.event_name == 'pull_request' && 'check' || inputs.mode || 'post' }}
@@ -39,3 +42,6 @@ jobs:
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          # Set the repository variable BUFFER_DRAFT to 1 to save Buffer drafts (Shorts stay private) instead of publishing.
+          BUFFER_DRAFT: ${{ vars.BUFFER_DRAFT }}

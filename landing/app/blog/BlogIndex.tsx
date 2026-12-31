@@ -98,7 +98,7 @@ export default function BlogIndex({ posts, topics }: BlogIndexProps) {
                     {featuredPost.version ?? featuredPost.category}
                   </p>
                   <p className="mt-3 max-w-xs text-sm leading-6 text-zinc-400">
-                    Product context and practical notes from the Voltius beta cycle.
+                    Product context and practical notes from building Voltius.
                   </p>
                 </div>
               </div>

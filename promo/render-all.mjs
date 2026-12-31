@@ -1,8 +1,10 @@
-// npm run render:all [-- --force] [-- --only 1,23] [-- --gl swangle] [-- --frames 0-30] — social.json → out/social/<tweetId>.mp4 + review.html.
+// npm run render:all [-- --force] [-- --only 1,23] [-- --gl swangle] [-- --concurrency 3] [-- --timeout 120000] [-- --frames 0-30] — social.json → out/social/<tweetId>.mp4 + review.html.
+// A social.json entry with "vertical": "<Composition>" also renders out/social/<id>.vertical.mp4 (same props). --only 55 renders both, --only 55.vertical just the vertical one.
 // Existing files are kept unless --force or named in --only.
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { webpackOverride } from './webpack-override.mjs';
@@ -14,6 +16,8 @@ const opt = (name) => { const i = args.indexOf(`--${name}`); return i >= 0 ? arg
 const only = opt('only')?.split(',').map((s) => s.trim());
 const chromiumOptions = { gl: opt('gl') ?? 'angle' };
 const frameRange = opt('frames')?.split('-').map(Number);
+const concurrency = opt('concurrency') ? Number(opt('concurrency')) : null;
+const timeoutInMilliseconds = opt('timeout') ? Number(opt('timeout')) : undefined;
 
 const SOCIAL = JSON.parse(readFileSync('social.json', 'utf8'));
 const QUEUE_PATH = path.join('..', 'social', 'queue.json');
@@ -22,8 +26,18 @@ const tweet = (id) => queue.find((t) => String(t.id) === String(id));
 const OUT = path.join('out', 'social');
 mkdirSync(OUT, { recursive: true });
 
-const ids = Object.keys(SOCIAL).filter((id) => !only || only.includes(id));
-const todo = ids.filter((id) => flag('force') || only || !existsSync(path.join(OUT, `${id}.mp4`)));
+// Every file carries a silent AAC track and nothing audible (campaign rule: no music, no effects): some platforms handle video-only files badly.
+const silent = (from, to) => {
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', to]);
+  unlinkSync(from);
+};
+
+// One task per output file: <id>.mp4 and, when the entry has "vertical", <id>.vertical.mp4.
+const tasks = Object.keys(SOCIAL).flatMap((id) => [
+  { name: id, id, composition: SOCIAL[id].composition, props: SOCIAL[id].props, out: path.join(OUT, `${id}.mp4`) },
+  ...(SOCIAL[id].vertical ? [{ name: `${id}.vertical`, id, composition: SOCIAL[id].vertical, props: SOCIAL[id].props, out: path.join(OUT, `${id}.vertical.mp4`) }] : []),
+]);
+const todo = tasks.filter((k) => (!only || only.includes(k.id) || only.includes(k.name)) && (flag('force') || only || !existsSync(k.out)));
 const key = (job) => JSON.stringify([job.composition, job.props ?? {}]);
 const done = new Map();
 const status = {};
@@ -31,15 +45,14 @@ const status = {};
 if (todo.length) {
   console.log(`Bundling… (${todo.length} to render, gl=${chromiumOptions.gl})`);
   const serveUrl = await bundle({ entryPoint: path.resolve('src/index.ts'), webpackOverride });
-  for (const [i, id] of todo.entries()) {
-    const job = SOCIAL[id];
-    const out = path.join(OUT, `${id}.mp4`);
+  for (const [i, job] of todo.entries()) {
+    const { out, name: id } = job;
     const label = `[${i + 1}/${todo.length}] #${id} ${job.composition} ${JSON.stringify(job.props ?? {})}`;
     // Two tweets with the same composition and props share one render.
     if (done.has(key(job))) {
       writeFileSync(out, readFileSync(done.get(key(job))));
       console.log(`${label} copied`);
-      status[id] = 'rendered';
+      status[out] = 'rendered';
       continue;
     }
     const inputProps = job.props ?? {};
@@ -50,12 +63,13 @@ if (todo.length) {
       serveUrl, composition, inputProps, chromiumOptions, codec: 'h264', crf: 18, imageFormat: 'jpeg', jpegQuality: 92,
       outputLocation: tmp,
       ...(frameRange && { frameRange }),
+      concurrency, timeoutInMilliseconds,
       onProgress: ({ progress }) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; process.stdout.write(`\r${label} ${p * 10}%`); } },
     });
-    renameSync(tmp, out);
+    silent(tmp, out);
     process.stdout.write('\n');
     done.set(key(job), out);
-    status[id] = 'rendered';
+    status[out] = 'rendered';
   }
 }
 
@@ -64,7 +78,7 @@ const rows = Object.keys(SOCIAL).map((id) => {
   const t = tweet(id);
   return {
     id, file, date: t?.date ?? '', visual: t?.visual ?? '', text: t?.text ?? '', composition: SOCIAL[id].composition, props: SOCIAL[id].props ?? {},
-    state: existsSync(file) ? status[id] ?? 'kept' : 'missing', mb: existsSync(file) ? (statSync(file).size / 1e6).toFixed(1) : '',
+    state: existsSync(file) ? status[file] ?? 'kept' : 'missing', mb: existsSync(file) ? (statSync(file).size / 1e6).toFixed(1) : '',
   };
 }).sort((a, b) => a.date.localeCompare(b.date));
 const unmapped = queue.filter((t) => t.media === 'video' && !SOCIAL[t.id]).sort((a, b) => a.date.localeCompare(b.date));

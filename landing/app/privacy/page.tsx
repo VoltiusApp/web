@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Voltius",
 };
 
-const EFFECTIVE_DATE = "December 6, 2026";
+const EFFECTIVE_DATE = "December 31, 2026";
 const CONTACT_EMAIL = "contact@voltius.app";
 
 export default function PrivacyPage() {
@@ -68,7 +68,8 @@ export default function PrivacyPage() {
                 <strong className="text-white">Update checks:</strong> at startup and every 4 hours,
                 it asks updater.voltius.app whether a newer version exists, sending its version,
                 operating system and processor architecture. Your IP address is visible to the service,
-                as with any connection. These checks cannot be turned off; automatic downloads can.
+                as with any connection. Automatic downloads can be turned off in the app. An organisation
+                can turn the checks off entirely with its machine policy.
               </li>
               <li>
                 <strong className="text-white">Release notes:</strong> after an update, it downloads
@@ -112,9 +113,20 @@ export default function PrivacyPage() {
                   <Row p="Security / abuse prevention" d="IP, logs" b="Legitimate interest" />
                   <Row p="Transactional emails" d="Email" b="Contract performance" />
                   <Row p="Update checks" d="IP, app version, OS, architecture" b="Legitimate interest" />
+                  <Row p="Website visit count" d="Aggregated page totals only, no identifier" b="Legitimate interest" />
+                  <Row p="Occasional one-to-one emails about the Service" d="Email, plan" b="Legitimate interest" />
                 </tbody>
               </table>
             </div>
+            <p className="mt-3">
+              Now and then the founder may write to you personally about how you use Voltius, for
+              example to offer a team trial. These emails are written one at a time, never sent in
+              bulk, and each one says how to opt out. Reply to say so, or write to{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-cyan-400 hover:underline">
+                {CONTACT_EMAIL}
+              </a>
+              , and we will not write again.
+            </p>
           </Section>
 
           <Section title="5. Data retention">
@@ -146,6 +158,10 @@ export default function PrivacyPage() {
               <li>
                 <strong className="text-white">Resend</strong> — transactional email delivery (USA;
                 Data Privacy Framework / SCCs apply).
+              </li>
+              <li>
+                <strong className="text-white">Google</strong> — Gmail, for the one-to-one emails in
+                section 4 (USA; Data Privacy Framework / SCCs apply).
               </li>
               <li>
                 <strong className="text-white">GitHub</strong> — hosts application downloads, release
@@ -197,11 +213,21 @@ export default function PrivacyPage() {
             </p>
           </Section>
 
-          <Section title="9. Cookies">
+          <Section title="9. Cookies and visit counts">
             <p>
               The voltius.app website does not use tracking or advertising cookies. The account portal
               uses session cookies strictly necessary for authentication. No consent banner is required
               for strictly-necessary cookies under the ePrivacy Directive.
+            </p>
+            <p className="mt-3">
+              Visits are counted on voltius.app with Cloudflare Web Analytics, to learn which pages and
+              which links bring people to the site. This count sets no cookie and keeps no local storage
+              or other identifier on your device. We receive only totals per page, with the referring
+              site, country, browser and device type grouped together. We do not store IP addresses or
+              any identifier for this count, and we cannot tell whether two visits come from the same
+              person. Cloudflare states that it does not track individual end users across its
+              customers&apos; sites. The count covers the website only; the application and the account
+              portal do not send it anything.
             </p>
           </Section>
 

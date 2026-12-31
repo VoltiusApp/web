@@ -4,3 +4,6 @@ frames/
 /*.png
 /*.mp4
 capture/disp
+public/audio/*.mp3
+audio/*.mp3
+audio/*.wav

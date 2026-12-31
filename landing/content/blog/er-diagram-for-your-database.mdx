@@ -1,0 +1,70 @@
+---
+title: "See Your Whole Schema: The Free ER Diagram in Voltius"
+description: "Voltius draws your database schema as boxes and arrows, laid out for you. Find a table, show keys only, drag things around, and export the result as SVG. It works on PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, on desktop, and it is free."
+date: "2026-12-21"
+draft: true
+category: "Guide"
+tags:
+  - "Database"
+  - "ER diagram"
+  - "PostgreSQL"
+  - "MySQL"
+---
+
+You inherit a database. Somebody says "the orders thing touches a few other tables", and the only way to find out which ones is to open each table and read its foreign keys one at a time. A diagram would take a minute to read. Drawing one by hand takes an afternoon, and it is out of date the day after.
+
+Voltius can draw it from the database itself. The ER diagram tool reads the schema you are connected to and lays the tables out as boxes, with an arrow for each foreign key. It is part of the database client, which is free.
+
+## Opening it
+
+The ER diagram opens as a tab next to your query and table tabs. There are three ways in:
+
+- the **Tools** menu of the database explorer, then **ER diagram…**
+- **Ctrl+K**, and type "ER diagram"
+- the **Relations** view of a table, which has a **Show in ER diagram** button
+
+The tool reads the tables first, with a progress count you can cancel, then draws them. It only reads: it never writes to your database. The same tool works on PostgreSQL, MySQL, MariaDB, SQL Server and SQLite. On engines that have schemas, a selector at the top of the diagram chooses which one to draw.
+
+## What you see
+
+Each table is a box listing its columns with their types, and primary-key and foreign-key columns are marked. Each foreign key is an arrow between two boxes. You do not place anything: the layout is computed for you, and **Reset layout** puts it back if you have dragged things around.
+
+Which tables are drawn depends on how you opened it:
+
+- **From the Tools menu or Ctrl+K**, a database with up to 150 tables is drawn whole. Past that, Voltius draws only the tables that take part in a foreign key, so the picture stays readable. A line at the bottom says how many of the total are showing.
+- **From a table's Relations view**, you get that table and the tables directly linked to it by a foreign key, in either direction. That is the quick way to answer "what does this table touch?".
+
+Either way, the **Tables** picker in the toolbar changes the selection: tick or untick tables, or use **All**, **None** and **With relations**.
+
+## Find a table
+
+Type in the find field and the diagram highlights every table that matches, with a counter. **Enter** steps to the next match and **Shift+Enter** to the previous one, centring each in turn. If a match is not in the current selection, a **Show more** button adds those tables to the diagram. **Only matches** goes the other way and narrows the diagram down to the tables that match; press it again to widen it back.
+
+![The Voltius ER diagram of a sample shop database, zoomed to 62%, with the search "orders" highlighting the orders table and dimming the others, and the match counter reading 1 of 1](/er/er-diagram-find-table-orders.webp)
+*Searching for "orders" in a sample shop database: the match is highlighted and the other tables are dimmed.*
+
+## Keys only
+
+Wide tables make a diagram unreadable. **Keys only** keeps the columns that matter for the picture, the primary keys, the foreign keys and the columns other tables reference, and hides the rest. The boxes shrink, the arrows stay, and the structure of the schema is much easier to see. Toggle it off to get every column back. Very long tables show a "+N more" row instead of running off the page.
+
+![The Voltius ER diagram with Keys only turned on: each table box shows only its primary-key and foreign-key columns, such as id, order_id and customer_id](/er/er-diagram-keys-only.webp)
+*Keys only on the same sample database: the boxes shrink to their key columns and the arrows stay.*
+
+## Moving around
+
+- **Drag** a box to move it. Arrows follow.
+- **Zoom in**, **Zoom out**, **Actual size** and **Fit to screen** are in the toolbar.
+- **Double-click** a table, or use the open button on its box, to open its data in a tab.
+- Hover over an arrow to see the foreign key it stands for.
+
+## Export as SVG
+
+**Export SVG** saves the diagram as an `.svg` file, as you have arranged it: with the tables you selected, keys-only if you turned it on, and the boxes where you dragged them. The file name is built from the database name, the schema and "er". An SVG scales without blurring, so it works in a design doc, a pull request description or a slide.
+
+## Desktop only, and free
+
+The ER diagram is a desktop feature. On the phone app, the Relations view of a table still lists the foreign keys going out of it and coming into it, but the diagram itself says it is available on desktop.
+
+The database client and the ER diagram are free, with or without an account. Syncing your hosts between devices through Voltius Cloud (Pro) is a separate thing and is not needed to use either. [Download Voltius](/#download) and open any PostgreSQL, MySQL, MariaDB, SQL Server or SQLite host to try it, or read more on [the database client page](/database).
+
+Like the rest of Voltius, [the ER diagram is open source](https://github.com/VoltiusApp/voltius).

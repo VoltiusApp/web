@@ -34,22 +34,35 @@ const DEVICES: Record<Device, { wide: Cam; rx: number; ry: number; at: (u: numbe
   },
 };
 
+/** Where a camera made by shots() looks (screen point u, v in recorded pixels, scale s; `wide` for the whole screen), for cuts that re-frame the same footage, e.g. the 9:16 one. */
+export type Look = { device: Device; wide: boolean; u: number; v: number; s: number };
+const LOOKS = new WeakMap<Cam, Look>();
+export const lookOf = (c: Cam): Look | undefined => LOOKS.get(c);
+
 /** WIDE, and focus(): the camera that puts screen point (u, v) at frame offset (dx, dy) from the centre, at scale s. */
 export const shots = (device: Device) => {
   const d = DEVICES[device];
+  LOOKS.set(d.wide, { device, wide: true, u: REC.w / 2, v: REC.h / 2, s: d.wide.s });
   const focus = (u: number, v: number, s: number, o: Partial<Cam> & { dx?: number; dy?: number } = {}): Cam => {
     const [X, Y] = d.at(u, v);
-    return { x: (o.dx ?? 0) - s * X, y: (o.dy ?? 60) - s * Y, s, rx: o.rx ?? d.rx, ry: o.ry ?? d.ry };
+    const cam = { x: (o.dx ?? 0) - s * X, y: (o.dy ?? 60) - s * Y, s, rx: o.rx ?? d.rx, ry: o.ry ?? d.ry };
+    LOOKS.set(cam, { device, wide: false, u, v, s });
+    return cam;
   };
   return { WIDE: d.wide, focus };
 };
 
 export const END_FRAMES = sec(2.6);
-const END_FADE = 12;
+export const END_FADE = 12;
 
 export type CamKey = [number, Cam];
 
-export const drift = (c: Cam, k = 1.03): Cam => ({ ...c, s: c.s * k });
+export const drift = (c: Cam, k = 1.03): Cam => {
+  const out = { ...c, s: c.s * k };
+  const look = LOOKS.get(c);
+  if (look) LOOKS.set(out, { ...look, s: look.s * k });
+  return out;
+};
 // keyframes() glides between every pair of keys: a shot only holds between two keys with the same camera.
 export const hold = (from: number, to: number, cam: Cam): CamKey[] => [[from, cam], [to, cam]];
 
