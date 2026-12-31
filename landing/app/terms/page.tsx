@@ -60,7 +60,7 @@ export default function TermsPage() {
 
           <Section title="4. Subscriptions and payment">
             <p>
-              Paid plans are billed on a monthly or annual basis via Stripe, our reseller and merchant of
+              Paid plans are billed on a monthly or annual basis via Stripe, our merchant of
               record. Prices are in USD and exclude applicable taxes (VAT or sales tax may be added
               at checkout). Subscriptions renew automatically unless cancelled before the renewal
               date. No refunds are issued for partial periods, except as required by applicable law.

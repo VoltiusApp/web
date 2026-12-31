@@ -264,7 +264,7 @@ export default function UpgradeModal({ plan, currentPlanName, initialSeats, minS
             </button>
           )}
         </div>
-        <p className="mt-3 text-center text-[11px] text-zinc-600">Payments are processed by Stripe, our reseller and merchant of record.</p>
+        <p className="mt-3 text-center text-[11px] text-zinc-600">Payments are processed by Stripe, our merchant of record.</p>
       </div>
     </div>
   );

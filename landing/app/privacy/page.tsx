@@ -46,8 +46,8 @@ export default function PrivacyPage() {
                 password is never transmitted or stored.
               </li>
               <li>
-                <strong className="text-white">Billing:</strong> handled by Stripe (Stripe Payments Europe, Ltd.,
-                Ireland), which acts as reseller and merchant of record for paid plans. We receive a
+                <strong className="text-white">Billing:</strong> handled by Stripe through its affiliate Sold through Link,
+                LLC, which acts as merchant of record for paid plans. We receive a
                 customer ID and subscription status; we do not store payment card details.
               </li>
               <li>
@@ -142,7 +142,7 @@ export default function PrivacyPage() {
             <p>We do not sell your data. We share it only with:</p>
             <ul className="list-disc pl-6 mt-2 space-y-1">
               <li>
-                <strong className="text-white">Stripe</strong> — payment processing and merchant of record
+                <strong className="text-white">Stripe</strong> (including Sold through Link, LLC) — payment processing and merchant of record
                 (Ireland/USA; adequacy decision / SCCs apply).
               </li>
               <li>
