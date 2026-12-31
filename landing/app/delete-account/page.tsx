@@ -35,7 +35,7 @@ export default function DeleteAccountPage() {
               <a href={ACCOUNT_URL} className="text-cyan-400 hover:underline">
                 app.voltius.app/account
               </a>{" "}
-              so you are not charged again. Payments are handled by Lemon Squeezy.
+              so you are not charged again. Payments are handled by Stripe.
             </p>
           </Section>
 

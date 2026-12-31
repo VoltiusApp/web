@@ -2,8 +2,8 @@
  * The plan catalogue both web apps render from.
  *
  * Prices are per seat per month in USD; annual plans bill twelve times the
- * annual rate. The server owns enforcement — seat floors and LemonSqueezy
- * variant ids — so nothing here is authoritative for billing, only for display.
+ * annual rate. The server owns enforcement — seat floors and Stripe
+ * price ids — so nothing here is authoritative for billing, only for display.
  */
 
 export type PlanId = "free" | "pro" | "teams" | "business";

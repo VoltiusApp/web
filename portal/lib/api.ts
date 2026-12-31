@@ -30,6 +30,11 @@ export class ApiError extends Error {
       return null;
     }
   }
+
+  get code(): string | null {
+    const code = this.body?.error;
+    return typeof code === "string" ? code : null;
+  }
 }
 
 async function request<T>(
@@ -365,6 +370,91 @@ export function updateSeats(seats: number, token: string): Promise<void> {
   );
 }
 
+export interface UpgradePreview {
+  currency: string;
+  /** Minor units, tax included: what confirming charges. */
+  amount_due: number;
+  subtotal: number;
+  tax: number;
+  /** Unused time on the current plan, positive. */
+  credit: number;
+  lines: { description: string; amount: number }[];
+  next_renewal_at: number;
+  next_renewal_amount: number;
+  interval: "month" | "year";
+  card: { brand: string; last4: string } | null;
+  proration_date: number;
+}
+
+export type UpgradePlan = "teams" | "business";
+
+export const CONTACT_EMAIL = "contact@voltius.app";
+
+export const DOWNGRADE_SCHEDULED_MESSAGE = "You have a plan change scheduled. Cancel it before making other changes.";
+
+export type DowngradePlan = "pro" | "teams";
+
+export interface ScheduledChange {
+  plan: string;
+  seats: number | null;
+  effective_at: number;
+}
+
+export interface DowngradeResult extends SubscriptionInfo {
+  members_losing_access: number;
+}
+
+/** `seats` only for a per-seat target; the server defaults it to the current quantity. */
+export function scheduleDowngrade(plan: DowngradePlan, seats: number | undefined, token: string): Promise<DowngradeResult> {
+  return request<DowngradeResult>(
+    "/v1/billing/downgrade",
+    { method: "POST", body: JSON.stringify(seats === undefined ? { plan } : { plan, seats }) },
+    token,
+  );
+}
+
+/** 404 NO_SCHEDULED_CHANGE when nothing is scheduled. */
+export function cancelScheduledChange(token: string): Promise<SubscriptionInfo> {
+  return request<SubscriptionInfo>("/v1/billing/downgrade", { method: "DELETE" }, token);
+}
+
+/** Copy for the billing refusals any billing action can meet, else null. */
+export function billingErrorMessage(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  switch (err.code) {
+    case "SEATS_BELOW_MEMBERS": {
+      const used = err.body?.used;
+      return typeof used === "number"
+        ? `You have ${used} members; remove members before lowering seats below ${used}.`
+        : "Remove members before lowering seats.";
+    }
+    case "BILLING_MIGRATION_PENDING":
+      return "Billing is moving to a new provider; contact us if you need a change now.";
+    case "RESUME_FIRST":
+      return "Resume your subscription before changing your plan.";
+    case "DOWNGRADE_SCHEDULED":
+      return DOWNGRADE_SCHEDULED_MESSAGE;
+    default:
+      return null;
+  }
+}
+
+export function previewUpgrade(plan: UpgradePlan, seats: number, token: string): Promise<UpgradePreview> {
+  return request<UpgradePreview>(
+    "/v1/billing/upgrade/preview",
+    { method: "POST", body: JSON.stringify({ plan, seats }) },
+    token,
+  );
+}
+
+export function applyUpgrade(plan: UpgradePlan, seats: number, prorationDate: number, token: string): Promise<SubscriptionInfo> {
+  return request<SubscriptionInfo>(
+    "/v1/billing/upgrade",
+    { method: "POST", body: JSON.stringify({ plan, seats, proration_date: prorationDate }) },
+    token,
+  );
+}
+
 export interface RefreshResponse {
   jwt_token: string;
 }
@@ -379,7 +469,14 @@ export interface SubscriptionInfo {
   effective_seats: number | null;
   used_seats: number | null;
   trial_ends_at: number | null;
+  /** Legacy name; read `has_paid_subscription ?? has_ls_subscription`. */
   has_ls_subscription: boolean;
+  /** Absent on servers that predate Stripe billing. */
+  has_paid_subscription?: boolean;
+  billing_provider?: string | null;
+  /** Null until the subscription's next webhook fills it in. */
+  interval?: "month" | "year" | null;
+  scheduled_change?: ScheduledChange | null;
 }
 
 export interface InvitationDetails {
