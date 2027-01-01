@@ -5,7 +5,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getOrgId, listChannels, pickChannels, publishEntry } from './buffer.mjs';
+import { getOrgId, listChannels, pickChannels, publishEntry, refusedForNow } from './buffer.mjs';
 
 const DIR = import.meta.dirname;
 const MODE = process.argv[2] ?? 'dry-run';
@@ -198,7 +198,7 @@ function youtubeStatus(y) {
   if (y.draft) return `draft saved (slot ${y.slot}), clear with --retry`;
   if (y.post) return `sent (slot ${y.slot})`;
   if (y.started) return 'in progress or interrupted';
-  return `${y.ambiguous ? 'unknown, check Buffer and YouTube: ' : 'error: '}${String(y.error).slice(0, 60).replace(/\|/g, '/')}`;
+  return `${refusedForNow(y) ? 'waiting, tried again daily: ' : y.ambiguous ? 'unknown, check Buffer and YouTube: ' : 'error: '}${String(y.error).slice(0, 60).replace(/\|/g, '/')}`;
 }
 
 function logBody(rows, state, linkedin) {
@@ -319,7 +319,8 @@ async function run(write) {
 // Never calls X, never touches state.posted, never opens a LinkedIn issue. Everything it records lives in state.youtube[id]:
 //   { started, slot, at }  written and saved BEFORE Buffer is called (a runner killed inside Buffer leaves this, and the entry is never sent again)
 //   { post, slot, at }     Buffer accepted it; `slot` is the dueAt actually sent, after clamping
-//   { error, slot, at }    Buffer refused it, definitively (never retried automatically; `--retry` clears it)
+//   { error, slot, at }    Buffer refused it, definitively (never retried automatically; `--retry` clears it),
+//                          except for Buffer's plan and daily limits (see refusedForNow): those go back in line for the next day
 //   { error, ambiguous }   the createPost went out with no definitive answer (5xx, timeout, network): Buffer may hold the post,
 //                          so `--retry` refuses it unless `--force` is given after checking Buffer and YouTube
 //   any of these + draft   BUFFER_DRAFT was set: does not count toward the daily cap, and `--retry` clears it
@@ -341,7 +342,7 @@ const normalPathShort = (state, id) => {
 const eligible = (id, state) => {
   const e = QUEUE.find((q) => q.id === id);
   const file = verticalPath(id);
-  if (!e || !e.youtubeTitle || !state.posted[id] || state.youtube?.[id] || normalPathShort(state, id) || !existsSync(file)) return null;
+  if (!e || !e.youtubeTitle || !state.posted[id] || (state.youtube?.[id] && !refusedForNow(state.youtube[id])) || normalPathShort(state, id) || !existsSync(file)) return null;
   return { e, file };
 };
 
@@ -355,6 +356,7 @@ const stuck = (state) => {
   for (const id of LOT) {
     const y = state.youtube?.[id];
     if (y?.draft) console.log(`draft: #${id} was saved as a Buffer draft only; \`catchup --retry ${id}\` lets it go out for real`);
+    else if (refusedForNow(y)) console.log(`waiting: #${id} goes out once Buffer accepts it (${y.error})`);
     else if (y && !y.post) {
       const why = y.started ? 'started' : y.ambiguous ? `unknown outcome: ${y.error}` : `error: ${y.error}`;
       console.log(`needs a human: #${id} (${why}${y.started || y.ambiguous ? ', check Buffer and YouTube before touching it' : ''})`);
