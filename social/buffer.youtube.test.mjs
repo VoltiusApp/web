@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishEntry } from './buffer.mjs';
+import { publishEntry, refusedForNow } from './buffer.mjs';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const tmpFile = (name = 'a.mp4') => {
@@ -34,6 +34,19 @@ const base = () => ({
   now: new Date('2026-12-21T10:00:00.000Z'),
 });
 const posts = (f) => f.calls.filter((c) => c.body?.includes('createPost'));
+
+test("only a refusal for Buffer's plan or daily limit is tried again another day", () => {
+  const plan = 'youtube: Buffer error: Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.';
+  const day = 'youtube: Buffer error: You have already scheduled the maximum number of posts YouTube allows in a day (1). Please consider scheduling this post for another day.';
+  assert.equal(refusedForNow({ error: plan }), true);
+  assert.equal(refusedForNow({ error: day }), true);
+  assert.equal(refusedForNow({ error: plan, ambiguous: true }), false);
+  assert.equal(refusedForNow({ error: plan, draft: true }), false);
+  assert.equal(refusedForNow({ error: 'youtube: Buffer error: The video is too long' }), false);
+  assert.equal(refusedForNow({ post: 'yt-1' }), false);
+  assert.equal(refusedForNow({ started: true }), false);
+  assert.equal(refusedForNow(undefined), false);
+});
 
 test('platforms: only YouTube means no LinkedIn upload, no LinkedIn post and no LinkedIn error line', async () => {
   const f = recorder();

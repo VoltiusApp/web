@@ -74,6 +74,10 @@ export function pickChannels(channels) {
   return out;
 }
 
+// Buffer's own limits on Shorts (the plan, or the number per day): nothing was created, and the same post can go through another day.
+export const refusedForNow = (y) =>
+  Boolean(y?.error) && !y.ambiguous && !y.draft && /Automatic publishing to YouTube is not available|maximum number of posts YouTube allows in a day/.test(y.error);
+
 // Single-request tus upload (files up to 100 MB), for images and videos alike. Returns the asset id.
 export async function uploadAsset(file, orgId, key, fetchImpl = fetch, { maxBytes = MAX_UPLOAD } = {}) {
   requireKey(key);
