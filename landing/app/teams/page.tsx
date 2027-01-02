@@ -1,21 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { planById, trialCardLabel, trialLabel } from "@shared/plans";
 import Navbar from "../components/Navbar";
 import Teams from "../components/Teams";
 import Footer from "../components/Footer";
+import { pageMetadata } from "../lib/metadata";
 
 const TITLE = "Voltius for teams: shared vaults, roles and audit";
 const DESCRIPTION =
   "Share hosts, keys and snippets in end-to-end encrypted team vaults, give each member a role down to Connect-Only, and keep an audit log. Voltius Teams and Business.";
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: "/teams" },
-  openGraph: { title: `${TITLE} - Voltius`, description: DESCRIPTION, url: "/teams", images: ["/opengraph-image"], type: "website" },
-  twitter: { card: "summary_large_image", title: `${TITLE} - Voltius`, description: DESCRIPTION, images: ["/twitter-image"] },
-};
+export const metadata = pageMetadata("/teams", TITLE, DESCRIPTION);
 
 const OFFERS = (["teams", "business"] as const).map((id) => planById(id)!);
 

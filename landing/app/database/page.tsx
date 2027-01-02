@@ -1,22 +1,15 @@
-import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { Icon } from "@iconify/react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import { GITHUB_REPO_URL } from "../lib/github";
+import PageHero from "../components/PageHero";
+import { pageMetadata } from "../lib/metadata";
 
 const TITLE = "A free database client with ER diagrams";
 const DESCRIPTION =
   "Voltius is a free database client for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, with an ER diagram that draws your schema. Reach servers through your SSH jump hosts.";
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: "/database" },
-  openGraph: { title: `${TITLE} - Voltius`, description: DESCRIPTION, url: "/database", images: ["/opengraph-image"], type: "website" },
-  twitter: { card: "summary_large_image", title: `${TITLE} - Voltius`, description: DESCRIPTION, images: ["/twitter-image"] },
-};
+export const metadata = pageMetadata("/database", TITLE, DESCRIPTION);
 
 const ENGINES = ["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "SQLite"];
 
@@ -60,40 +53,19 @@ export default function DatabasePage() {
     <>
       <Navbar />
       <main>
-        <section className="relative pt-40 pb-20 px-6 overflow-hidden">
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(6,182,212,0.12),transparent_60%)]" />
-          <div className="relative max-w-4xl mx-auto text-center">
-            <p className="text-cyan-400 text-sm font-mono mb-4">— database client</p>
-            <h1 className="text-4xl md:text-6xl font-bold text-white leading-tight text-balance">
-              A free database client with ER diagrams
-            </h1>
-            <p className="mt-6 text-lg text-zinc-400 leading-relaxed max-w-2xl mx-auto">
-              The database client and the ER diagram are free. Open your schema as a diagram, query it,
-              and reach it through the SSH hosts you already use.
-            </p>
-            <ul className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Supported databases">
-              {ENGINES.map((engine) => (
-                <li key={engine} className="text-sm font-mono px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-300">
-                  {engine}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-10 flex flex-col sm:flex-row justify-center gap-4">
-              <Link
-                href="/#download"
-                className="inline-flex justify-center text-sm font-medium px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black transition-all duration-200 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)]"
-              >
-                Download Voltius
-              </Link>
-              <a
-                href={GITHUB_REPO_URL}
-                className="inline-flex justify-center text-sm font-medium px-6 py-3 rounded-xl border border-border hover:border-zinc-600 text-zinc-300 hover:text-white transition-colors"
-              >
-                View the source
-              </a>
-            </div>
-          </div>
-        </section>
+        <PageHero
+          eyebrow="database client"
+          title={TITLE}
+          lead="The database client and the ER diagram are free. Open your schema as a diagram, query it, and reach it through the SSH hosts you already use."
+        >
+          <ul className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Supported databases">
+            {ENGINES.map((engine) => (
+              <li key={engine} className="text-sm font-mono px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-300">
+                {engine}
+              </li>
+            ))}
+          </ul>
+        </PageHero>
 
         {/* A frame of the real take behind video 55 (promo/public/er/t55-window.mp4, 17.3 s): the sample shop database at 44%. */}
         <section className="pb-16 px-6">

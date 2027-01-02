@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { ALTERNATIVES, alternativePath } from "./lib/alternatives";
 import { getBlogPosts } from "./lib/blog";
 import { SITE_URL } from "./lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticRoutes = ["", "/blog", "/database", "/delete-account", "/legal", "/privacy", "/teams", "/terms"].map((route) => ({
+  const staticRoutes = ["", "/blog", "/database", "/delete-account", "/legal", "/privacy", "/teams", "/terms", ...ALTERNATIVES.map(({ slug }) => alternativePath(slug))].map((route) => ({
     url: `${SITE_URL}${route}`,
     lastModified: new Date(),
   }));
