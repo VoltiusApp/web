@@ -5,6 +5,9 @@ import { planById } from "@shared/plans";
 import DatabasePage from "./database/page";
 import TeamsPage from "./teams/page";
 import PrivacyPage from "./privacy/page";
+import AlternativePage from "./alternatives/[slug]/page";
+import { ALTERNATIVES, CHECKED, alternativePath } from "./lib/alternatives";
+import sitemap from "./sitemap";
 
 const text = (el: React.ReactElement) =>
   renderToStaticMarkup(el)
@@ -59,6 +62,17 @@ test("teams page takes its plan text from shared/plans", () => {
       expect(page).toContain(feature);
     }
   }
+});
+
+test.each(ALTERNATIVES)("$slug comparison says when and where its facts were read, and when to stay", async ({ slug, name, rows, keep, sources }) => {
+  const el = await AlternativePage({ params: Promise.resolve({ slug }) });
+  const page = text(el);
+  for (const row of rows) expect(page).toContain(row.label);
+  for (const reason of keep) expect(page).toContain(reason);
+  expect(page).toContain(`${name} facts checked on ${CHECKED}`);
+  const html = renderToStaticMarkup(el);
+  for (const source of sources) expect(html).toContain(`href="${source}"`);
+  expect(sitemap().some(({ url }) => url.endsWith(alternativePath(slug)))).toBe(true);
 });
 
 test("privacy page describes the visit count", () => {

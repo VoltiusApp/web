@@ -2,6 +2,7 @@ import { Icon } from "@iconify/react";
 import Image from "next/image";
 import Link from "next/link";
 import { GITHUB_REPO_URL } from "../lib/github";
+import { ALTERNATIVES, alternativePath } from "../lib/alternatives";
 import { X_URL } from "../lib/site";
 
 export default function Footer() {
@@ -10,7 +11,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-[#1e1e2e] py-10 px-6">
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-zinc-500">
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Image src="/logo.png" alt="Voltius" width={20} height={20} />
           <span className="font-medium text-zinc-400">Voltius</span>
           <span className="text-zinc-700">·</span>
@@ -19,7 +20,7 @@ export default function Footer() {
           <span>AGPLv3</span>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a
             href={GITHUB_REPO_URL}
             aria-label="Voltius on GitHub"
@@ -47,6 +48,11 @@ export default function Footer() {
           <Link href="/#pricing" className="hover:text-zinc-300 transition-colors">
             Pricing
           </Link>
+          {ALTERNATIVES.map(({ slug, name }) => (
+            <Link key={slug} href={alternativePath(slug)} className="hover:text-zinc-300 transition-colors">
+              vs {name}
+            </Link>
+          ))}
           <a href="mailto:contact@voltius.app" className="hover:text-zinc-300 transition-colors">
             Contact
           </a>
