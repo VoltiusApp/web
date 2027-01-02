@@ -26,8 +26,8 @@ importers:
   .:
     dependencies:
       '@voltius/crypto-wasm':
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.5.1
+        version: 0.5.1
       next:
         specifier: 16.4.5
         version: 16.4.5(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@20.19.39)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -748,8 +748,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@voltius/crypto-wasm@0.4.0':
-    resolution: {integrity: sha512-sLzPOlzSWqjMr4MlnhuvfDqmmzP1A+4Ke49OBLxrWGBTbt03Dalm4vWB2T7pVLKgFddmcK6LDr4KKPrDEETsZg==}
+  '@voltius/crypto-wasm@0.5.1':
+    resolution: {integrity: sha512-FthtXrqGPhu9I8+dvLTba7D+acJs5AEC9dRWAgsk0QGTk4vpn2k8ILSKx8vm5Ci0uU3pF4MvsVL9FG5ADpZR9Q==}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -2612,7 +2612,7 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.11.1':
     optional: true
 
-  '@voltius/crypto-wasm@0.4.0': {}
+  '@voltius/crypto-wasm@0.5.1': {}
 
   acorn-jsx@5.3.2(acorn@8.16.0):
     dependencies:
