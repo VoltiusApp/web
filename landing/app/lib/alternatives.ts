@@ -47,7 +47,7 @@ export const ALTERNATIVES: Alternative[] = [
     ],
     keep: ["you rely on its built-in AI assistant", "your company requires SAML rather than OpenID Connect", "you are a team of two: Voltius Teams starts at three users"],
     move: `${IMPORT} Termius, and press Auto-extract on a computer where Termius is installed and signed in. Hosts, groups, identities, keys, snippets and port forwarding rules come over. ${REVIEW}`,
-    sources: ["https://termius.com/pricing", "https://docs.termius.com/administration/billing-and-plans"],
+    sources: ["https://termius.com/pricing", "https://docs.termius.com/administration/billing-and-plans", "https://termius.com/free-ssh-client-for-windows"],
   },
   {
     slug: "mobaxterm",

@@ -20,7 +20,7 @@ export default function Footer() {
           <span>AGPLv3</span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
           <a
             href={GITHUB_REPO_URL}
             aria-label="Voltius on GitHub"
